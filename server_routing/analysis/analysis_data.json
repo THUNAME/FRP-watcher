@@ -2617,6 +2617,13 @@
       "size": 38745079808.0,
       "cumulative_size": 42421077940992.0,
       "unique_total": 10801
+    },
+    {
+      "date": "2026-12-02",
+      "count": 14,
+      "size": 35719348224.0,
+      "cumulative_size": 42456797289216.0,
+      "unique_total": 10815
     }
   ],
   "TCP80": [
@@ -5223,6 +5230,13 @@
       "size": 4653056.0,
       "cumulative_size": 2657310481152.0,
       "unique_total": 3348
+    },
+    {
+      "date": "2026-12-02",
+      "count": 1,
+      "size": 268435456.0,
+      "cumulative_size": 2657578916608.0,
+      "unique_total": 3349
     }
   ],
   "TCP443": [
