@@ -2638,6 +2638,41 @@
       "size": 51824885760.0,
       "cumulative_size": 42796812933888.0,
       "unique_total": 10907
+    },
+    {
+      "date": "2026-12-05",
+      "count": 9,
+      "size": 806682624.0,
+      "cumulative_size": 42797619616512.0,
+      "unique_total": 10916
+    },
+    {
+      "date": "2026-12-06",
+      "count": 3,
+      "size": 68719542272.0,
+      "cumulative_size": 42866339158784.0,
+      "unique_total": 10919
+    },
+    {
+      "date": "2026-12-07",
+      "count": 4,
+      "size": 8590262272.0,
+      "cumulative_size": 42874929421056.0,
+      "unique_total": 10923
+    },
+    {
+      "date": "2026-12-08",
+      "count": 13,
+      "size": 4329177088.0,
+      "cumulative_size": 42879258598144.0,
+      "unique_total": 10936
+    },
+    {
+      "date": "2026-12-09",
+      "count": 7,
+      "size": 369098752.0,
+      "cumulative_size": 42879627696896.0,
+      "unique_total": 10943
     }
   ],
   "TCP80": [
@@ -5265,6 +5300,41 @@
       "size": 0,
       "cumulative_size": 2696503237376.0,
       "unique_total": 3355
+    },
+    {
+      "date": "2026-12-05",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 2696503237376.0,
+      "unique_total": 3355
+    },
+    {
+      "date": "2026-12-06",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 2696503237376.0,
+      "unique_total": 3355
+    },
+    {
+      "date": "2026-12-07",
+      "count": 1,
+      "size": 262144.0,
+      "cumulative_size": 2696503499520.0,
+      "unique_total": 3356
+    },
+    {
+      "date": "2026-12-08",
+      "count": 10,
+      "size": 655360.0,
+      "cumulative_size": 2696504154880.0,
+      "unique_total": 3366
+    },
+    {
+      "date": "2026-12-09",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 2696504154880.0,
+      "unique_total": 3366
     }
   ],
   "TCP443": [
@@ -7885,6 +7955,41 @@
       "size": 34359738368.0,
       "cumulative_size": 810625227520.0,
       "unique_total": 3196
+    },
+    {
+      "date": "2026-12-05",
+      "count": 5,
+      "size": 327680.0,
+      "cumulative_size": 810625555200.0,
+      "unique_total": 3201
+    },
+    {
+      "date": "2026-12-06",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 810625555200.0,
+      "unique_total": 3201
+    },
+    {
+      "date": "2026-12-07",
+      "count": 1,
+      "size": 262144.0,
+      "cumulative_size": 810625817344.0,
+      "unique_total": 3202
+    },
+    {
+      "date": "2026-12-08",
+      "count": 10,
+      "size": 655360.0,
+      "cumulative_size": 810626472704.0,
+      "unique_total": 3212
+    },
+    {
+      "date": "2026-12-09",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 810626472704.0,
+      "unique_total": 3212
     }
   ],
   "UDP53": [
@@ -10501,6 +10606,41 @@
     },
     {
       "date": "2026-12-04",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-05",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-06",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-07",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-08",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-09",
       "count": 0,
       "size": 0,
       "cumulative_size": 101371609088.0,
