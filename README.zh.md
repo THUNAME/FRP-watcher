@@ -6,6 +6,14 @@
 
 ## 分析结果
 
+### 在线交互浏览
+
+拖动时间轴即可查看任意一天的四协议结果，支持指标切换与当日前缀检索：
+
+**<https://THUNAME.github.io/FRP-watcher/>**
+
+页面数据与仓库同源（`server_routing/analysis/analysis_data.json` 与逐日前缀文件），随每日上传自动更新。GitHub 的 README 不支持脚本交互，因此时间轴以 GitHub Pages 静态站点托管。
+
 ### BGP IPv6 路由前缀分析
 
 我们对不同协议下 BGP 宣告的 IPv6 全响应前缀（FRP）进行持续分析，下图展示各项指标随时间变化的趋势：

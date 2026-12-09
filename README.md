@@ -6,6 +6,14 @@ An open-source tool for long-term monitoring of IPv6 Full Response Prefixes (FRP
 
 ## Analysis Results
 
+### Interactive Explorer
+
+Browse any single day of the four-protocol results with a draggable timeline, switchable metrics, and on-demand prefix lookup:
+
+**<https://THUNAME.github.io/FRP-watcher/>**
+
+The page reads the same data as this repository (`server_routing/analysis/analysis_data.json` plus the daily prefix files) and updates automatically with each daily upload. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site.
+
 ### BGP IPv6 Routing Prefix Analysis
 
 We provide comprehensive analysis of BGP-announced IPv6 Fully Responsive Prefixes (FRPs) across different protocols. The following charts show the trends over time:
