@@ -2624,6 +2624,20 @@
       "size": 35719348224.0,
       "cumulative_size": 42456797289216.0,
       "unique_total": 10815
+    },
+    {
+      "date": "2026-12-03",
+      "count": 84,
+      "size": 288190758912.0,
+      "cumulative_size": 42744988048128.0,
+      "unique_total": 10899
+    },
+    {
+      "date": "2026-12-04",
+      "count": 8,
+      "size": 51824885760.0,
+      "cumulative_size": 42796812933888.0,
+      "unique_total": 10907
     }
   ],
   "TCP80": [
@@ -5237,6 +5251,20 @@
       "size": 268435456.0,
       "cumulative_size": 2657578916608.0,
       "unique_total": 3349
+    },
+    {
+      "date": "2026-12-03",
+      "count": 6,
+      "size": 38924320768.0,
+      "cumulative_size": 2696503237376.0,
+      "unique_total": 3355
+    },
+    {
+      "date": "2026-12-04",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 2696503237376.0,
+      "unique_total": 3355
     }
   ],
   "TCP443": [
@@ -7836,6 +7864,27 @@
       "size": 4587520.0,
       "cumulative_size": 737340185344.0,
       "unique_total": 3189
+    },
+    {
+      "date": "2026-12-02",
+      "count": 5,
+      "size": 34630336512.0,
+      "cumulative_size": 771970521856.0,
+      "unique_total": 3194
+    },
+    {
+      "date": "2026-12-03",
+      "count": 1,
+      "size": 4294967296.0,
+      "cumulative_size": 776265489152.0,
+      "unique_total": 3195
+    },
+    {
+      "date": "2026-12-04",
+      "count": 1,
+      "size": 34359738368.0,
+      "cumulative_size": 810625227520.0,
+      "unique_total": 3196
     }
   ],
   "UDP53": [
@@ -10431,6 +10480,27 @@
     },
     {
       "date": "2026-12-01",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-02",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-03",
+      "count": 0,
+      "size": 0,
+      "cumulative_size": 101371609088.0,
+      "unique_total": 193
+    },
+    {
+      "date": "2026-12-04",
       "count": 0,
       "size": 0,
       "cumulative_size": 101371609088.0,
