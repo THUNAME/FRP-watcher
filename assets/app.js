@@ -382,6 +382,25 @@
       return n;
     };
 
+    // 面积最先画：把曲线到 X 轴（基线）之间的区域整块铺色，网格线再压在上面
+    let dArea = '';
+    for (let k = 0; k < xs.length; k++) {
+      const x = xAt(xs[k]), y = yAt(ys[k]);
+      if (k === 0) { dArea += `M${x},${y}`; continue; }
+      const px = xAt(xs[k - 1]);
+      if (xs[k] - xs[k - 1] === 1) {
+        dArea += `L${x},${y}`;
+      } else {
+        // 缺口处面积断开，不跨越无数据区间
+        dArea += `L${px},${padT + plotH}Z`;
+        dArea += `M${x},${y}`;
+      }
+    }
+    dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
+    svg.appendChild(mk('path', {
+      d: dArea, fill: opts.color, 'fill-opacity': 0.16, stroke: 'none',
+    }));
+
     // y 轴刻度与网格
     const ticks = 4;
     for (let t = 0; t <= ticks; t++) {
@@ -429,29 +448,22 @@
     }
 
     // 实测段实线；跨缺口段用虚线连接（表示按相邻日期插值）
-    let dSolid = '', dDash = '', dArea = '';
+    let dSolid = '', dDash = '';
     for (let k = 0; k < xs.length; k++) {
       const x = xAt(xs[k]), y = yAt(ys[k]);
       if (k === 0) {
         dSolid += `M${x},${y}`;
-        dArea += `M${x},${y}`;
         continue;
       }
       const px = xAt(xs[k - 1]), py = yAt(ys[k - 1]);
       if (xs[k] - xs[k - 1] === 1) {
         dSolid += `L${x},${y}`;
-        dArea += `L${x},${y}`;
       } else {
-        // 跨缺口：曲线用虚线连接，面积则断开，不跨越无数据区间
         dDash += `M${px},${py}L${x},${y}`;
-        dArea += `L${px},${padT + plotH}Z`;
-        dArea += `M${x},${y}`;
         dSolid += `M${x},${y}`;
       }
     }
-    dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
 
-    svg.appendChild(mk('path', { d: dArea, fill: opts.color, 'fill-opacity': 0.12, stroke: 'none' }));
     svg.appendChild(mk('path', {
       d: dSolid, fill: 'none', stroke: opts.color, 'stroke-width': 2,
       'stroke-linejoin': 'round', 'stroke-linecap': 'round',
