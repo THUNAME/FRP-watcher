@@ -12,7 +12,7 @@ Browse any single day of the four-protocol results with a draggable timeline, sw
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-The page reads the same data as this repository (`server_routing/analysis/analysis_data.json`, `daily_totals.json` plus the daily prefix files) and updates automatically with each daily upload. It shows two independent charts — daily FRP count and daily address space — with a scope selector for daily totals, daily additions (dedup) and cumulative (dedup) figures. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page defaults to English; a toggle in the top bar switches to Chinese.
+The page reads the same data as this repository (`server_routing/analysis/analysis_data.json`, `daily_totals.json` plus the daily prefix files) and updates automatically with each daily upload. It shows two independent charts — daily FRP count and daily address space — with a scope selector for daily totals, daily additions (dedup) and cumulative (dedup) figures. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page defaults to English; a toggle in the top bar switches to Chinese. Missing days caused by link/authentication outages are shaded on the charts and bridged with dashed lines interpolated from the adjacent measurements; the exact gap ranges are listed below each chart.
 
 ### Citation
 

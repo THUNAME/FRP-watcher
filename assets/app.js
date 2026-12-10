@@ -83,6 +83,7 @@
       'stat.unique_total': '累计前缀数（去重）',
       'stat.cumulative_size': '累计地址空间',
       'stat.continuity': '数据连续性',
+      'stat.estimated': '无实测，按相邻日期插值',
       'stat.asof': '截至 {date}',
       'stat.delta': '环比 {sign}{pct}%',
       'stat.no_prev': '无更早数据可比',
@@ -94,6 +95,11 @@
       'legend.days': '共 {n} 天',
       'chart.nodata': '该日无数据',
       'chart.value': '{label}：{value}',
+      'chart.gap': '该日无实测数据',
+      'chart.estimated': '（相邻日期插值）',
+      'gap.head': '数据缺口（断联）：',
+      'gap.item': '{from} ~ {to} · {days} 天无数据',
+      'gap.legend': '灰色区域为无数据日期，虚线为相邻日期插值',
       'cite.title': '引用',
       'cite.intro': '如果您在研究中用到这些论文，请引用。',
       'cite.bibtex': 'BibTeX',
@@ -147,6 +153,7 @@
       'stat.unique_total': 'Cumulative prefixes (dedup)',
       'stat.cumulative_size': 'Cumulative address space',
       'stat.continuity': 'Data continuity',
+      'stat.estimated': 'interpolated from adjacent days',
       'stat.asof': 'as of {date}',
       'stat.delta': 'vs prev {sign}{pct}%',
       'stat.no_prev': 'No earlier data to compare',
@@ -158,6 +165,11 @@
       'legend.days': '{n} days',
       'chart.nodata': 'no data',
       'chart.value': '{label}: {value}',
+      'chart.gap': 'No measurement that day',
+      'chart.estimated': ' (interpolated from adjacent days)',
+      'gap.head': 'Data gaps (outage): ',
+      'gap.item': '{from} ~ {to} · {days} days missing',
+      'gap.legend': 'Shaded bands mark days without data; dashed lines bridge adjacent days',
       'cite.title': 'Citation',
       'cite.intro': 'If you find these papers useful in your research, please cite them.',
       'cite.bibtex': 'BibTeX',
@@ -251,8 +263,43 @@
       state.totals = {};
     }
 
-    state.dates = [...dateSet].sort();
+    // 完整日历轴：断联造成的缺失日期也要占位，才能在图上标出缺口
+    // （若只用有数据的日子，曲线会把缺口压缩掉，看不出断联）
+    const known = [...dateSet].sort();
+    const axis = [];
+    const startMs = new Date(known[0] + 'T00:00:00Z').getTime();
+    const endMs = new Date(known[known.length - 1] + 'T00:00:00Z').getTime();
+    for (let ms = startMs; ms <= endMs; ms += 86400000) {
+      axis.push(new Date(ms).toISOString().slice(0, 10));
+    }
+    state.dates = axis.length ? axis : known;
     state.index = state.dates.length - 1;
+  }
+
+  /* 按前后实测点线性插值（用于缺口日期的 tooltip 与卡片） */
+  function interpAt(xs, ys, i) {
+    let a = -1, b = -1;
+    for (let k = 0; k < xs.length; k++) {
+      if (xs[k] < i) a = k;
+      else if (xs[k] > i) { b = k; break; }
+    }
+    if (a < 0 || b < 0) return null;
+    const t2 = (i - xs[a]) / (xs[b] - xs[a]);
+    return ys[a] + (ys[b] - ys[a]) * t2;
+  }
+
+  /* 某序列在 [首个实测日, 末个实测日] 内的缺口区间（下标闭区间） */
+  function gapsFor(map, key) {
+    const pts = [];
+    state.dates.forEach((d, i) => {
+      const e = map && map.get(d);
+      if (e && e[key] != null) pts.push(i);
+    });
+    const gaps = [];
+    for (let k = 1; k < pts.length; k++) {
+      if (pts[k] - pts[k - 1] > 1) gaps.push([pts[k - 1] + 1, pts[k] - 1]);
+    }
+    return gaps;
   }
 
   /* ---------- 协议 tab ---------- */
@@ -368,20 +415,37 @@
       }
     }
 
-    // 面积 + 折线（按日期连续性分段，缺口断开）
-    let dLine = '', dArea = '', prevX = null;
+    // 缺口灰带：断联造成的无数据区间，直接标在图上
+    if (opts.gaps && opts.gaps.length && N > 1) {
+      const stepX = plotW / (N - 1);
+      for (const [a, b] of opts.gaps) {
+        const x1 = Math.max(padL, xAt(a) - stepX / 2);
+        const x2 = Math.min(W - padR, xAt(b) + stepX / 2);
+        svg.appendChild(mk('rect', {
+          x: x1, y: padT, width: Math.max(1.5, x2 - x1), height: plotH,
+          fill: 'currentColor', 'fill-opacity': 0.07,
+        }));
+      }
+    }
+
+    // 实测段实线；跨缺口段用虚线连接（表示按相邻日期插值）
+    let dSolid = '', dDash = '', dArea = '';
     for (let k = 0; k < xs.length; k++) {
       const x = xAt(xs[k]), y = yAt(ys[k]);
-      const gap = prevX != null && xs[k] - prevX > 1;
-      if (k === 0 || gap) {
-        if (k > 0) dArea += `L${xAt(xs[k - 1])},${padT + plotH}Z`;
-        dLine += `M${x},${y}`;
+      if (k === 0) {
+        dSolid += `M${x},${y}`;
         dArea += `M${x},${y}`;
-      } else {
-        dLine += `L${x},${y}`;
-        dArea += `L${x},${y}`;
+        continue;
       }
-      prevX = xs[k];
+      const px = xAt(xs[k - 1]), py = yAt(ys[k - 1]);
+      if (xs[k] - xs[k - 1] === 1) {
+        dSolid += `L${x},${y}`;
+        dArea += `L${x},${y}`;
+      } else {
+        dDash += `M${px},${py}L${x},${y}`;
+        dArea += `L${x},${y}`;
+        dSolid += `M${x},${y}`;
+      }
     }
     dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
 
@@ -394,9 +458,15 @@
     svg.appendChild(defs);
     svg.appendChild(mk('path', { d: dArea, fill: `url(#${gid})`, stroke: 'none' }));
     svg.appendChild(mk('path', {
-      d: dLine, fill: 'none', stroke: opts.color, 'stroke-width': 2,
+      d: dSolid, fill: 'none', stroke: opts.color, 'stroke-width': 2,
       'stroke-linejoin': 'round', 'stroke-linecap': 'round',
     }));
+    if (dDash) {
+      svg.appendChild(mk('path', {
+        d: dDash, fill: 'none', stroke: opts.color, 'stroke-width': 1.5,
+        'stroke-dasharray': '5 4', 'stroke-opacity': 0.85,
+      }));
+    }
 
     // 当前日期游标
     const curK = xs.indexOf(state.index);
@@ -446,9 +516,15 @@
       tip.innerHTML = '';
       tip.appendChild(el('div', 'tip-date', state.dates[i]));
       const k = xs.indexOf(i);
-      tip.appendChild(el('div', null, k >= 0
-        ? t('chart.value', { label: opts.label, value: opts.fmt(ys[k]) })
-        : t('chart.nodata')));
+      if (k >= 0) {
+        tip.appendChild(el('div', null, t('chart.value', { label: opts.label, value: opts.fmt(ys[k]) })));
+      } else {
+        const v = interpAt(xs, ys, i);
+        tip.appendChild(el('div', 'muted', t('chart.gap')));
+        if (v != null) {
+          tip.appendChild(el('div', null, t('chart.value', { label: opts.label, value: opts.fmt(v) }) + t('chart.estimated')));
+        }
+      }
     });
     overlay.addEventListener('mouseleave', () => {
       hoverLine.style.display = 'none';
@@ -462,6 +538,12 @@
     const proto = PROTOCOLS.find(p => p.key === state.proto);
     const series = currentSeries();
 
+    // 当前口径下用来判定“该日有无实测”的 map 与键
+    const gapSrc = state.scope === 'daily'
+      ? { map: state.totals[state.proto] || new Map(), key: 'prefixes' }
+      : { map: state.maps[state.proto] || new Map(), key: state.scope === 'new' ? 'count' : 'unique_total' };
+    const gaps = gapsFor(gapSrc.map, gapSrc.key);
+
     $('#chart-title').textContent = t('chart.title');
     $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
     $('#swatch-count').style.background = proto.color;
@@ -469,12 +551,25 @@
 
     drawChart('#chart-count', '#tip-count', series.count, {
       color: proto.color, fmt: fmtInt, gid: 'count',
-      showXAxis: false, label: t('chart.count'),
+      showXAxis: false, label: t('chart.count'), gaps,
     });
     drawChart('#chart-space', '#tip-space', series.space, {
       color: SIZE_COLOR, fmt: fmtAddr, gid: 'space',
-      showXAxis: true, label: t('chart.space'),
+      showXAxis: true, label: t('chart.space'), gaps,
     });
+
+    // 缺口备注：断联造成的无数据区间（图标灰带），曲线用虚线跨接相邻日期
+    const gapBox = $('#gaps');
+    gapBox.innerHTML = '';
+    if (gaps.length) {
+      gapBox.appendChild(el('span', 'gap-head', t('gap.head')));
+      for (const [a, b] of gaps) {
+        gapBox.appendChild(el('span', 'gap-item', t('gap.item', {
+          from: state.dates[a], to: state.dates[b], days: b - a + 1,
+        })));
+      }
+      gapBox.appendChild(el('span', 'muted', t('gap.legend')));
+    }
 
     const legend = $('#legend');
     legend.innerHTML = '';
@@ -525,7 +620,16 @@
     const cur = to.get(date);
     const cum = an.get(date);
 
-    if (!cur && !cum) {
+    // 该日无实测（断联缺口）时，用相邻日期线性插值给一个参考值
+    let estCount = null, estSpace = null;
+    if (!cur) {
+      const cSer = seriesFor(to, 'prefixes');
+      const sSer = seriesFor(to, 'space');
+      estCount = interpAt(cSer.xs, cSer.ys, state.index);
+      estSpace = interpAt(sSer.xs, sSer.ys, state.index);
+    }
+
+    if (!cur && !cum && estCount == null && estSpace == null) {
       const s = el('div', 'stat');
       s.appendChild(el('div', 'k', t('stat.date')));
       s.appendChild(el('div', 'v', '—'));
@@ -550,13 +654,17 @@
       box.appendChild(s);
     };
 
-    mk(t('stat.total_count'), cur ? fmtInt(cur.prefixes) : '—',
-       prev && cur ? deltaText(prev.e.prefixes, cur.prefixes) : '',
-       prev && cur && cur.prefixes >= prev.e.prefixes ? 'up' : 'down');
+    const est = !cur && (estCount != null || estSpace != null);
 
-    mk(t('stat.total_size'), cur ? fmtAddr(cur.space) : '—',
-       prev && cur ? deltaText(prev.e.space, cur.space) : '',
-       prev && cur && cur.space >= prev.e.space ? 'up' : 'down');
+    mk(t('stat.total_count'),
+       cur ? fmtInt(cur.prefixes) : (estCount != null ? fmtInt(estCount) : '—'),
+       est ? t('stat.estimated') : (prev && cur ? deltaText(prev.e.prefixes, cur.prefixes) : ''),
+       est ? '' : (prev && cur && cur.prefixes >= prev.e.prefixes ? 'up' : 'down'));
+
+    mk(t('stat.total_size'),
+       cur ? fmtAddr(cur.space) : (estSpace != null ? fmtAddr(estSpace) : '—'),
+       est ? t('stat.estimated') : (prev && cur ? deltaText(prev.e.space, cur.space) : ''),
+       est ? '' : (prev && cur && cur.space >= prev.e.space ? 'up' : 'down'));
 
     mk(t('stat.unique_total'), cum ? fmtInt(cum.unique_total) : '—', t('stat.asof', { date }));
 
