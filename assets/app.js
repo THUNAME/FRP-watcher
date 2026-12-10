@@ -383,20 +383,28 @@
     };
 
     // 面积最先画：把曲线到 X 轴（基线）之间的区域整块铺色，网格线再压在上面
-    let dArea = '';
+    // 每段闭合时必须走「右下 → 底边水平 → 左边垂直」，否则 Z 会从底部斜切回起点，
+    // 把面积切出三角形空白（旧版就是这个 bug）
+    let dArea = '', segStartX = null, prevX = null;
     for (let k = 0; k < xs.length; k++) {
       const x = xAt(xs[k]), y = yAt(ys[k]);
-      if (k === 0) { dArea += `M${x},${y}`; continue; }
-      const px = xAt(xs[k - 1]);
+      if (k === 0) {
+        dArea += `M${x},${y}`;
+        segStartX = x;
+        prevX = x;
+        continue;
+      }
       if (xs[k] - xs[k - 1] === 1) {
         dArea += `L${x},${y}`;
       } else {
-        // 缺口处面积断开，不跨越无数据区间
-        dArea += `L${px},${padT + plotH}Z`;
+        // 缺口：闭合上一段后，从新段起点重新开一个多边形
+        dArea += `L${prevX},${padT + plotH}L${segStartX},${padT + plotH}Z`;
         dArea += `M${x},${y}`;
+        segStartX = x;
       }
+      prevX = x;
     }
-    dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
+    dArea += `L${prevX},${padT + plotH}L${segStartX},${padT + plotH}Z`;
     svg.appendChild(mk('path', {
       d: dArea, fill: opts.color, 'fill-opacity': 0.16, stroke: 'none',
     }));
