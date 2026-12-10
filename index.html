@@ -35,11 +35,12 @@
   <section class="card chart-card">
     <div class="chart-head">
       <div class="chart-title">
-        <h2 id="chart-title">每日新增前缀数</h2>
+        <h2 id="chart-title">每日 FRP 数量与地址空间</h2>
         <span class="muted" id="chart-sub"></span>
       </div>
       <div class="chart-controls">
         <select id="metric" data-i18n-aria="metric.aria" aria-label="指标">
+          <option value="both" data-i18n="metric.both" selected>每日 FRP 数量与地址空间</option>
           <option value="count" data-i18n="metric.count">每日新增前缀数</option>
           <option value="size" data-i18n="metric.size">每日新增地址空间</option>
           <option value="unique_total" data-i18n="metric.unique_total">累计前缀数（去重）</option>
@@ -93,6 +94,65 @@
     <div class="pager" id="pager"></div>
   </section>
 
+  <section class="card cite-card">
+    <h2 data-i18n="cite.title">引用</h2>
+    <p class="muted small" data-i18n="cite.intro">如果您在研究中用到这些论文，请引用。</p>
+    <ol class="cite-list">
+      <li>
+        <span class="cite-authors">C. Wei, Y. Liu, L. He, D. Cheng, J. Zhou.</span>
+        <span class="cite-title">Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes.</span>
+        <span class="cite-venue">Proceedings of the 33rd IEEE International Conference on Network Protocols (ICNP 2025), Seoul, South Korea, September 22-25, 2025.</span>
+      </li>
+      <li>
+        <span class="cite-authors">D. Cheng, L. He, C. Wei, Q. Yin, B. Jin, Z. Wang, X. Pan, S. Zhou, Y. Liu, S. Zhang, F. Tan, W. Liu.</span>
+        <span class="cite-title">Luori: Active Probing and Evaluation of Internet-Wide IPv6 Fully Responsive Prefixes.</span>
+        <span class="cite-venue">Proceedings of the 2024 IEEE 32nd International Conference on Network Protocols (ICNP 2024), pp. 1-12.</span>
+        <a href="https://doi.org/10.1109/ICNP61940.2024.10858548" target="_blank" rel="noopener">doi:10.1109/ICNP61940.2024.10858548</a>
+      </li>
+      <li>
+        <span class="cite-authors">L. He, C. Wei, D. Cheng, Q. Yin, B. Jin, Z. Wang, X. Pan, S. Zhou, Y. Liu, S. Zhang, F. Tan, W. Liu.</span>
+        <span class="cite-title">Do Not Fall Into the Trap: Efficiently Discovering IPv6 Fully Responsive Prefixes in the Wild.</span>
+        <span class="cite-venue">IEEE Transactions on Networking, vol. 34, pp. 6364-6379, 2026.</span>
+        <a href="https://doi.org/10.1109/TON.2026.3715537" target="_blank" rel="noopener">doi:10.1109/TON.2026.3715537</a>
+      </li>
+    </ol>
+    <details class="cite-bibtex">
+      <summary data-i18n="cite.bibtex">BibTeX</summary>
+      <pre>@inproceedings{Wei2025gungnir,
+  title = {Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes},
+  author = {Wei, Chentian and Liu, Ying and He, Lin and Cheng, Daguo and Zhou, Jiasheng},
+  booktitle = {Proceedings of the 33rd IEEE International Conference on Network Protocols (ICNP 2025)},
+  year = {2025},
+  pages = {},
+  doi = {},
+  address = {Seoul, South Korea},
+  date = {September 22-25},
+}
+
+@INPROCEEDINGS{cheng2024luori,
+  author={Cheng, Daguo and He, Lin and Wei, Chentian and Yin, Qilei and Jin, Boran and Wang, Zhaoan and Pan, Xiaoteng and Zhou, Sixu and Liu, Ying and Zhang, Shenglin and Tan, Fuchao and Liu, Wenmao},
+  booktitle={2024 IEEE 32nd International Conference on Network Protocols (ICNP)}, 
+  title={Luori: Active Probing and Evaluation of Internet-Wide IPv6 Fully Responsive Prefixes}, 
+  year={2024},
+  volume={},
+  number={},
+  pages={1-12},
+  keywords={Protocols;Current measurement;Reinforcement learning;Transforms;Routing;Optimization;IPv6;fully responsive prefix;active probing},
+  doi={10.1109/ICNP61940.2024.10858548}}
+
+@ARTICLE{11616620,
+  author={He, Lin and Wei, Chentian and Cheng, Daguo and Yin, Qilei and Jin, Boran and Wang, Zhaoan and Pan, Xiaoteng and Zhou, Sixu and Liu, Ying and Zhang, Shenglin and Tan, Fuchao and Liu, Wenmao},
+  journal={IEEE Transactions on Networking},
+  title={Do Not Fall Into the Trap: Efficiently Discovering IPv6 Fully Responsive Prefixes in the Wild},
+  year={2026},
+  volume={34},
+  number={},
+  pages={6364-6379},
+  keywords={Probes;Internet;Seeds (agriculture);Trees (botanical);Vegetation;Measurement;Ports (computers);Pediatrics;Conferences;Routing;IPv6;fully responsive prefix;active probing},
+  doi={10.1109/TON.2026.3715537}}</pre>
+    </details>
+  </section>
+
 </main>
 
 <footer class="wrap foot">
@@ -100,6 +160,6 @@
   <p class="muted" data-i18n="foot.cadence">每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。</p>
 </footer>
 
-<script src="assets/app.js?v=20261210c"></script>
+<script src="assets/app.js?v=20261210e"></script>
 </body>
 </html>

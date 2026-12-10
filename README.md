@@ -14,6 +14,54 @@ Browse any single day of the four-protocol results with a draggable timeline, sw
 
 The page reads the same data as this repository (`server_routing/analysis/analysis_data.json` plus the daily prefix files) and updates automatically with each daily upload. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page is bilingual (Chinese/English) with a toggle in the top bar.
 
+### Citation
+
+If you find these papers useful in your research, please cite them.
+
+1. C. Wei, Y. Liu, L. He, D. Cheng, J. Zhou. **Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes.** ICNP 2025, Seoul, South Korea, September 22-25, 2025.
+2. D. Cheng, L. He, C. Wei, Q. Yin, B. Jin, Z. Wang, X. Pan, S. Zhou, Y. Liu, S. Zhang, F. Tan, W. Liu. **Luori: Active Probing and Evaluation of Internet-Wide IPv6 Fully Responsive Prefixes.** ICNP 2024, pp. 1-12. [doi:10.1109/ICNP61940.2024.10858548](https://doi.org/10.1109/ICNP61940.2024.10858548)
+3. L. He, C. Wei, D. Cheng, Q. Yin, B. Jin, Z. Wang, X. Pan, S. Zhou, Y. Liu, S. Zhang, F. Tan, W. Liu. **Do Not Fall Into the Trap: Efficiently Discovering IPv6 Fully Responsive Prefixes in the Wild.** IEEE Transactions on Networking, vol. 34, pp. 6364-6379, 2026. [doi:10.1109/TON.2026.3715537](https://doi.org/10.1109/TON.2026.3715537)
+
+<details>
+<summary>BibTeX</summary>
+
+```bibtex
+@inproceedings{Wei2025gungnir,
+  title = {Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes},
+  author = {Wei, Chentian and Liu, Ying and He, Lin and Cheng, Daguo and Zhou, Jiasheng},
+  booktitle = {Proceedings of the 33rd IEEE International Conference on Network Protocols (ICNP 2025)},
+  year = {2025},
+  pages = {},
+  doi = {},
+  address = {Seoul, South Korea},
+  date = {September 22-25},
+}
+
+@INPROCEEDINGS{cheng2024luori,
+  author={Cheng, Daguo and He, Lin and Wei, Chentian and Yin, Qilei and Jin, Boran and Wang, Zhaoan and Pan, Xiaoteng and Zhou, Sixu and Liu, Ying and Zhang, Shenglin and Tan, Fuchao and Liu, Wenmao},
+  booktitle={2024 IEEE 32nd International Conference on Network Protocols (ICNP)}, 
+  title={Luori: Active Probing and Evaluation of Internet-Wide IPv6 Fully Responsive Prefixes}, 
+  year={2024},
+  volume={},
+  number={},
+  pages={1-12},
+  keywords={Protocols;Current measurement;Reinforcement learning;Transforms;Routing;Optimization;IPv6;fully responsive prefix;active probing},
+  doi={10.1109/ICNP61940.2024.10858548}}
+
+@ARTICLE{11616620,
+  author={He, Lin and Wei, Chentian and Cheng, Daguo and Yin, Qilei and Jin, Boran and Wang, Zhaoan and Pan, Xiaoteng and Zhou, Sixu and Liu, Ying and Zhang, Shenglin and Tan, Fuchao and Liu, Wenmao},
+  journal={IEEE Transactions on Networking},
+  title={Do Not Fall Into the Trap: Efficiently Discovering IPv6 Fully Responsive Prefixes in the Wild},
+  year={2026},
+  volume={34},
+  number={},
+  pages={6364-6379},
+  keywords={Probes;Internet;Seeds (agriculture);Trees (botanical);Vegetation;Measurement;Ports (computers);Pediatrics;Conferences;Routing;IPv6;fully responsive prefix;active probing},
+  doi={10.1109/TON.2026.3715537}}
+```
+
+</details>
+
 ### BGP IPv6 Routing Prefix Analysis
 
 We provide comprehensive analysis of BGP-announced IPv6 Fully Responsive Prefixes (FRPs) across different protocols. The following charts show the trends over time:

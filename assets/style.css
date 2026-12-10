@@ -200,6 +200,29 @@ button:disabled { opacity: .45; cursor: default; }
 
 .pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; font-size: 12px; color: var(--muted); }
 
+.cite-card h2 { font-size: 15px; margin: 0 0 4px; }
+.cite-card .small { font-size: 12px; margin: 0 0 12px; }
+.cite-list { margin: 0; padding-left: 20px; }
+.cite-list li { margin: 10px 0; font-size: 13px; line-height: 1.55; }
+.cite-list li span { display: block; }
+.cite-list .cite-title { font-weight: 600; }
+.cite-list .cite-authors, .cite-list .cite-venue { color: var(--muted); }
+.cite-list a { color: var(--accent); text-decoration: none; font-family: var(--mono); font-size: 12px; }
+.cite-list a:hover { text-decoration: underline; }
+.cite-bibtex { margin-top: 12px; }
+.cite-bibtex summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+.cite-bibtex pre {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 12px;
+  overflow: auto;
+  font-size: 11.5px;
+  line-height: 1.5;
+  margin-top: 8px;
+  font-family: var(--mono);
+}
+
 .foot { padding: 10px 20px 40px; color: var(--muted); font-size: 12px; }
 .foot p { margin: 4px 0; }
 .foot code { font-family: var(--mono); font-size: 11.5px; }

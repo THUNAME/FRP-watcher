@@ -17,6 +17,7 @@
   ];
 
   const METRICS = {
+    both: { label: () => t('metric.both'), fmt: n => fmtInt(n) },
     count: { label: () => t('metric.count'), fmt: n => fmtInt(n) },
     size: { label: () => t('metric.size'), fmt: n => fmtAddr(n) },
     unique_total: { label: () => t('metric.unique_total'), fmt: n => fmtInt(n) },
@@ -31,7 +32,7 @@
     dates: [],          // 全局日期轴（升序）
     maps: {},           // { proto: Map(date -> entry) }
     proto: 'ICMPv6',
-    metric: 'count',
+    metric: 'both',
     index: 0,           // 当前日期在 dates 中的下标
     prefixCache: new Map(),
     prefixRows: [],
@@ -50,6 +51,7 @@
       'nav.theme': '主题',
       'intro.text': '拖动下方时间轴查看任意一天的四协议探测结果；曲线与卡片随游标联动，前缀列表按需加载。曲线口径为“每日新增（去重）”，前缀列表为该日扫描命中的全量前缀。',
       'metric.count': '每日新增前缀数',
+      'metric.both': '每日 FRP 数量与地址空间',
       'metric.size': '每日新增地址空间',
       'metric.unique_total': '累计前缀数（去重）',
       'metric.cumulative_size': '累计地址空间（去重）',
@@ -90,6 +92,9 @@
       'legend.days': '共 {n} 天',
       'chart.nodata': '该日无数据',
       'chart.value': '{label}：{value}',
+      'cite.title': '引用',
+      'cite.intro': '如果您在研究中用到这些论文，请引用。',
+      'cite.bibtex': 'BibTeX',
       'foot.source': '数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 server_routing/analysis/analysis_data.json 与按日前缀文件驱动。',
       'foot.cadence': '每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。',
       'data.failed': 'analysis_data.json 加载失败（{status}）',
@@ -101,6 +106,7 @@
       'nav.theme': 'Theme',
       'intro.text': 'Drag the timeline to inspect any single day across the four protocols. The chart and cards follow the cursor; the prefix table loads on demand. Chart values are daily additions (deduplicated), while the table lists every prefix that responded that day.',
       'metric.count': 'Daily new prefixes',
+      'metric.both': 'Daily FRP count and address space',
       'metric.size': 'Daily new address space',
       'metric.unique_total': 'Cumulative prefixes (dedup)',
       'metric.cumulative_size': 'Cumulative address space (dedup)',
@@ -141,6 +147,9 @@
       'legend.days': '{n} days',
       'chart.nodata': 'no data',
       'chart.value': '{label}: {value}',
+      'cite.title': 'Citation',
+      'cite.intro': 'If you find these papers useful in your research, please cite them.',
+      'cite.bibtex': 'BibTeX',
       'foot.source': 'Data source: daily BGP IPv6 prefix scans (ICMPv6 / TCP80 / TCP443 / UDP53), driven by server_routing/analysis/analysis_data.json and the daily prefix files.',
       'foot.cadence': 'Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.',
       'data.failed': 'Failed to load analysis_data.json ({status})',
@@ -266,21 +275,31 @@
     const proto = PROTOCOLS.find(p => p.key === state.proto);
     $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
 
-    const { xs, ys } = seriesFor(state.proto, state.metric);
-    if (!xs.length) return;
+    // 双轴模式（both）：前缀数走左轴、地址空间走右轴，两套量级各自归一化
+    const dual = state.metric === 'both';
+    const SIZE_COLOR = '#7c5cd6';
+    const specs = dual
+      ? [
+          { key: 'count', color: proto.color, fmt: n => fmtInt(n), area: true },
+          { key: 'size', color: SIZE_COLOR, fmt: n => fmtAddr(n), area: false },
+        ]
+      : [{ key: state.metric, color: proto.color, fmt: meta.fmt, area: true }];
 
-    const padL = 64, padR = 16, padT = 14, padB = 30;
+    for (const s of specs) {
+      const { xs, ys } = seriesFor(state.proto, s.key);
+      s.xs = xs;
+      s.ys = ys;
+      s.max = ys.length && Math.max(...ys) > 0 ? Math.max(...ys) * 1.08 : 1;
+    }
+    if (!specs.some(s => s.xs.length)) return;
+
+    const padL = 64, padR = dual ? 82 : 16, padT = 14, padB = 30;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const N = state.dates.length;
 
-    const yMinRaw = Math.min(...ys);
-    const yMaxRaw = Math.max(...ys);
-    const yMin = 0;
-    const yMax = yMaxRaw > 0 ? yMaxRaw * 1.08 : 1;
-
     const xAt = i => padL + (N <= 1 ? plotW / 2 : (i / (N - 1)) * plotW);
-    const yAt = v => padT + plotH - ((v - yMin) / (yMax - yMin || 1)) * plotH;
+    const yAt = (v, max) => padT + plotH - (v / (max || 1)) * plotH;
 
     const NS = 'http://www.w3.org/2000/svg';
     const mk = (tag, attrs) => {
@@ -289,11 +308,11 @@
       return n;
     };
 
-    // 网格与 y 轴刻度
+    // 网格与左右 y 轴刻度
     const ticks = 4;
+    const leftSpec = specs[0];
     for (let t = 0; t <= ticks; t++) {
-      const v = yMin + (yMax - yMin) * t / ticks;
-      const y = yAt(v);
+      const y = yAt(leftSpec.max * t / ticks, leftSpec.max);
       svg.appendChild(mk('line', {
         x1: padL, x2: W - padR, y1: y, y2: y,
         stroke: 'currentColor', 'stroke-opacity': 0.12,
@@ -303,8 +322,17 @@
         x: padL - 10, y: y + 4, 'text-anchor': 'end',
         'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.6,
       });
-      lab.textContent = meta.fmt(v);
+      lab.textContent = leftSpec.fmt(leftSpec.max * t / ticks);
       svg.appendChild(lab);
+      if (dual && specs[1]) {
+        const r = specs[1];
+        const rlab = mk('text', {
+          x: W - padR + 10, y: y + 4, 'text-anchor': 'start',
+          'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.6,
+        });
+        rlab.textContent = r.fmt(r.max * t / ticks);
+        svg.appendChild(rlab);
+      }
     }
 
     // x 轴日期标签
@@ -320,49 +348,57 @@
     }
 
     // 面积 + 折线（按日期连续性分段，缺口断开）
-    const color = proto.color;
-    let dLine = '', dArea = '', prevX = null;
-    for (let k = 0; k < xs.length; k++) {
-      const x = xAt(xs[k]), y = yAt(ys[k]);
-      const gap = prevX != null && xs[k] - prevX > 1;
-      if (k === 0 || gap) {
-        if (k > 0) dArea += `L${xAt(xs[k - 1])},${padT + plotH}Z`;
-        dLine += `M${x},${y}`;
-        dArea += `M${x},${y}`;
-      } else {
-        dLine += `L${x},${y}`;
-        dArea += `L${x},${y}`;
-      }
-      prevX = xs[k];
-    }
-    dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
-
-    const gid = 'grad-' + state.proto;
     const defs = mk('defs', {});
-    const grad = mk('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
-    grad.appendChild(mk('stop', { offset: '0%', 'stop-color': color, 'stop-opacity': 0.28 }));
-    grad.appendChild(mk('stop', { offset: '100%', 'stop-color': color, 'stop-opacity': 0.02 }));
-    defs.appendChild(grad);
     svg.appendChild(defs);
 
-    svg.appendChild(mk('path', { d: dArea, fill: `url(#${gid})`, stroke: 'none' }));
-    svg.appendChild(mk('path', {
-      d: dLine, fill: 'none', stroke: color, 'stroke-width': 2,
-      'stroke-linejoin': 'round', 'stroke-linecap': 'round',
-    }));
+    specs.forEach((s, si) => {
+      let dLine = '', dArea = '', prevX = null;
+      for (let k = 0; k < s.xs.length; k++) {
+        const x = xAt(s.xs[k]), y = yAt(s.ys[k], s.max);
+        const gap = prevX != null && s.xs[k] - prevX > 1;
+        if (k === 0 || gap) {
+          if (k > 0) dArea += `L${xAt(s.xs[k - 1])},${padT + plotH}Z`;
+          dLine += `M${x},${y}`;
+          dArea += `M${x},${y}`;
+        } else {
+          dLine += `L${x},${y}`;
+          dArea += `L${x},${y}`;
+        }
+        prevX = s.xs[k];
+      }
+      if (!s.xs.length) return;
+      dArea += `L${xAt(s.xs[s.xs.length - 1])},${padT + plotH}Z`;
+
+      if (s.area) {
+        const gid = `grad-${si}-${s.key}`;
+        const grad = mk('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
+        grad.appendChild(mk('stop', { offset: '0%', 'stop-color': s.color, 'stop-opacity': 0.26 }));
+        grad.appendChild(mk('stop', { offset: '100%', 'stop-color': s.color, 'stop-opacity': 0.02 }));
+        defs.appendChild(grad);
+        svg.appendChild(mk('path', { d: dArea, fill: `url(#${gid})`, stroke: 'none' }));
+      }
+      svg.appendChild(mk('path', {
+        d: dLine, fill: 'none', stroke: s.color, 'stroke-width': 2,
+        'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+      }));
+    });
 
     // 当前日期游标
     const ci = state.index;
     const curEntry = (state.maps[state.proto] || new Map()).get(state.dates[ci]);
-    if (curEntry && curEntry[state.metric] != null) {
-      const cx = xAt(ci), cy = yAt(curEntry[state.metric]);
+    if (curEntry && specs.some(s => curEntry[s.key] != null)) {
+      const cx = xAt(ci);
       svg.appendChild(mk('line', {
         x1: cx, x2: cx, y1: padT, y2: padT + plotH,
-        stroke: color, 'stroke-opacity': 0.45, 'stroke-width': 1,
+        stroke: proto.color, 'stroke-opacity': 0.45, 'stroke-width': 1,
       }));
-      svg.appendChild(mk('circle', {
-        cx, cy, r: 4.5, fill: color, stroke: 'var(--card)', 'stroke-width': 2,
-      }));
+      for (const s of specs) {
+        if (curEntry[s.key] == null) continue;
+        svg.appendChild(mk('circle', {
+          cx, cy: yAt(curEntry[s.key], s.max), r: 4.5,
+          fill: s.color, stroke: 'var(--card)', 'stroke-width': 2,
+        }));
+      }
     }
 
     // 交互层
@@ -403,9 +439,12 @@
       const dd = el('div', 'tip-date', state.dates[i]);
       tip.appendChild(dd);
       if (e) {
-        tip.appendChild(el('div', null, t('chart.value', {
-          label: METRICS[state.metric].label(), value: meta.fmt(e[state.metric]),
-        })));
+        for (const s of specs) {
+          if (e[s.key] == null) continue;
+          tip.appendChild(el('div', null, t('chart.value', {
+            label: METRICS[s.key].label(), value: s.fmt(e[s.key]),
+          })));
+        }
       } else {
         tip.appendChild(el('div', 'muted', t('chart.nodata')));
       }
@@ -421,12 +460,14 @@
     // 图例
     const legend = $('#legend');
     legend.innerHTML = '';
-    const item = el('span', 'item');
-    const sw = el('span', 'swatch');
-    sw.style.background = color;
-    item.appendChild(sw);
-    item.appendChild(document.createTextNode(`${proto.label} · ${METRICS[state.metric].label()}`));
-    legend.appendChild(item);
+    for (const s of specs) {
+      const item = el('span', 'item');
+      const sw = el('span', 'swatch');
+      sw.style.background = s.color;
+      item.appendChild(sw);
+      item.appendChild(document.createTextNode(`${proto.label} · ${METRICS[s.key].label()}`));
+      legend.appendChild(item);
+    }
     if (state.dates.length) {
       legend.appendChild(el('span', 'item', t('legend.days', { n: N })));
     }
