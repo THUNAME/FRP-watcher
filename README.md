@@ -12,7 +12,7 @@ Browse any single day of the four-protocol results with a draggable timeline, sw
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-The page reads the same data as this repository (`server_routing/analysis/analysis_data.json` plus the daily prefix files) and updates automatically with each daily upload. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page is bilingual (Chinese/English) with a toggle in the top bar.
+The page reads the same data as this repository (`server_routing/analysis/analysis_data.json`, `daily_totals.json` plus the daily prefix files) and updates automatically with each daily upload. It shows two independent charts — daily FRP count and daily address space — with a scope selector for daily totals, daily additions (dedup) and cumulative (dedup) figures. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page is bilingual (Chinese/English) with a toggle in the top bar.
 
 ### Citation
 
@@ -97,6 +97,7 @@ FRP-watcher/
 │   └── analysis/        # Generated analysis charts and data
 ├── all_shortest.txt     # Take the shortest among all accumulated FRPs so far.
 ├── analyze_prefixes.py  # Script for generating analysis charts
+├── build_daily_totals.py # Daily totals (per-day prefix count and address space) for the explorer
 ├── README.md            # Project documentation (English)
 └── README.zh.md         # 中文文档（Chinese documentation）
 ```

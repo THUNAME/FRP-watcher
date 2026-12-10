@@ -39,19 +39,36 @@
         <span class="muted" id="chart-sub"></span>
       </div>
       <div class="chart-controls">
-        <select id="metric" data-i18n-aria="metric.aria" aria-label="指标">
-          <option value="both" data-i18n="metric.both" selected>每日 FRP 数量与地址空间</option>
-          <option value="count" data-i18n="metric.count">每日新增前缀数</option>
-          <option value="size" data-i18n="metric.size">每日新增地址空间</option>
-          <option value="unique_total" data-i18n="metric.unique_total">累计前缀数（去重）</option>
-          <option value="cumulative_size" data-i18n="metric.cumulative_size">累计地址空间（去重）</option>
+        <select id="scope" data-i18n-aria="scope.label" aria-label="口径">
+          <option value="daily" data-i18n="scope.daily" selected>每日全量</option>
+          <option value="new" data-i18n="scope.new">每日新增（去重）</option>
+          <option value="cumulative" data-i18n="scope.cumulative">累计（去重）</option>
         </select>
       </div>
     </div>
-    <div class="chart-box">
-      <svg id="chart" preserveAspectRatio="none"></svg>
-      <div class="chart-tip" id="chart-tip" hidden></div>
+
+    <div class="chart-block">
+      <div class="chart-label">
+        <span class="swatch" id="swatch-count"></span>
+        <span data-i18n="chart.count">每日 FRP 数量</span>
+      </div>
+      <div class="chart-box">
+        <svg id="chart-count" preserveAspectRatio="none"></svg>
+        <div class="chart-tip" id="tip-count" hidden></div>
+      </div>
     </div>
+
+    <div class="chart-block">
+      <div class="chart-label">
+        <span class="swatch" id="swatch-space"></span>
+        <span data-i18n="chart.space">每日地址空间</span>
+      </div>
+      <div class="chart-box">
+        <svg id="chart-space" preserveAspectRatio="none"></svg>
+        <div class="chart-tip" id="tip-space" hidden></div>
+      </div>
+    </div>
+
     <div class="legend" id="legend"></div>
   </section>
 
@@ -160,6 +177,6 @@
   <p class="muted" data-i18n="foot.cadence">每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。</p>
 </footer>
 
-<script src="assets/app.js?v=20261210e"></script>
+<script src="assets/app.js?v=20261210f"></script>
 </body>
 </html>

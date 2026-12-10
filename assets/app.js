@@ -16,14 +16,6 @@
       path: d => `server_routing/UDP53/53results_${d}.txt` },
   ];
 
-  const METRICS = {
-    both: { label: () => t('metric.both'), fmt: n => fmtInt(n) },
-    count: { label: () => t('metric.count'), fmt: n => fmtInt(n) },
-    size: { label: () => t('metric.size'), fmt: n => fmtAddr(n) },
-    unique_total: { label: () => t('metric.unique_total'), fmt: n => fmtInt(n) },
-    cumulative_size: { label: () => t('metric.cumulative_size'), fmt: n => fmtAddr(n) },
-  };
-
   const PAGE_SIZE = 100;
 
   const state = {
@@ -32,7 +24,8 @@
     dates: [],          // 全局日期轴（升序）
     maps: {},           // { proto: Map(date -> entry) }
     proto: 'ICMPv6',
-    metric: 'both',
+    scope: 'daily',    // daily=当日全量 | new=每日新增 | cumulative=累计去重
+    totals: {},        // { proto: Map(date -> {prefixes, space}) }
     index: 0,           // 当前日期在 dates 中的下标
     prefixCache: new Map(),
     prefixRows: [],
@@ -49,9 +42,16 @@
       'brand.sub': 'IPv6 全响应前缀长期观测',
       'nav.docs': '说明',
       'nav.theme': '主题',
-      'intro.text': '拖动下方时间轴查看任意一天的四协议探测结果；曲线与卡片随游标联动，前缀列表按需加载。曲线口径为“每日新增（去重）”，前缀列表为该日扫描命中的全量前缀。',
+      'intro.text': '拖动下方时间轴查看任意一天的四协议探测结果；上方两张图分别展示每日 FRP 数量与地址空间，可在“每日全量 / 每日新增 / 累计”之间切换口径。',
       'metric.count': '每日新增前缀数',
       'metric.both': '每日 FRP 数量与地址空间',
+      'chart.title': '每日 FRP 数量与地址空间',
+      'chart.count': '每日 FRP 数量',
+      'chart.space': '每日地址空间',
+      'scope.daily': '每日全量',
+      'scope.new': '每日新增（去重）',
+      'scope.cumulative': '累计（去重）',
+      'scope.label': '口径',
       'metric.size': '每日新增地址空间',
       'metric.unique_total': '累计前缀数（去重）',
       'metric.cumulative_size': '累计地址空间（去重）',
@@ -60,7 +60,7 @@
       'btn.prev_title': '前一天',
       'btn.next_title': '后一天',
       'prefix.title': '当日扫描命中的全部前缀',
-      'prefix.note': '该日结果文件全量，含此前已出现过的前缀；与曲线上“每日新增”口径不同。',
+      'prefix.note': '该日结果文件中的全部前缀，与上方“每日全量”曲线一致；每日新增/累计口径见上方下拉。',
       'prefix.filter': '过滤前缀，如 2001: or /48',
       'prefix.raw': '原始文件',
       'prefix.th_index': '#',
@@ -76,6 +76,8 @@
       'pager.prev': '上一页',
       'pager.next': '下一页',
       'stat.date': '当日数据',
+      'stat.total_count': '当日 FRP 数量',
+      'stat.total_size': '当日地址空间',
       'stat.count': '当日新增前缀数',
       'stat.size': '当日新增地址空间',
       'stat.unique_total': '累计前缀数（去重）',
@@ -104,9 +106,16 @@
       'brand.sub': 'Long-term IPv6 FRP monitoring',
       'nav.docs': 'Docs',
       'nav.theme': 'Theme',
-      'intro.text': 'Drag the timeline to inspect any single day across the four protocols. The chart and cards follow the cursor; the prefix table loads on demand. Chart values are daily additions (deduplicated), while the table lists every prefix that responded that day.',
+      'intro.text': 'Drag the timeline to inspect any single day across the four protocols. The two panels above show daily FRP count and address space; switch between daily totals, daily additions (dedup) and cumulative (dedup) figures.',
       'metric.count': 'Daily new prefixes',
       'metric.both': 'Daily FRP count and address space',
+      'chart.title': 'Daily FRP count and address space',
+      'chart.count': 'Daily FRP count',
+      'chart.space': 'Daily address space',
+      'scope.daily': 'Daily totals',
+      'scope.new': 'Daily additions (dedup)',
+      'scope.cumulative': 'Cumulative (dedup)',
+      'scope.label': 'Scope',
       'metric.size': 'Daily new address space',
       'metric.unique_total': 'Cumulative prefixes (dedup)',
       'metric.cumulative_size': 'Cumulative address space (dedup)',
@@ -115,7 +124,7 @@
       'btn.prev_title': 'Previous day',
       'btn.next_title': 'Next day',
       'prefix.title': 'All prefixes that responded that day',
-      'prefix.note': 'Full result file for the day, including prefixes seen on earlier days; this differs from the daily-addition metric above.',
+      'prefix.note': 'Every prefix in that day\'s result file; matches the “Daily totals” curve above. Switch the scope selector for daily-addition or cumulative figures.',
       'prefix.filter': 'Filter prefixes, e.g. 2001: or /48',
       'prefix.raw': 'Raw file',
       'prefix.th_index': '#',
@@ -131,6 +140,8 @@
       'pager.prev': 'Prev',
       'pager.next': 'Next',
       'stat.date': 'Data for the day',
+      'stat.total_count': 'FRP count that day',
+      'stat.total_size': 'Address space that day',
       'stat.count': 'New prefixes that day',
       'stat.size': 'New address space that day',
       'stat.unique_total': 'Cumulative prefixes (dedup)',
@@ -224,6 +235,22 @@
       state.maps[p.key] = m;
     }
     state.raw = raw;
+
+    // 全量口径（当日结果文件中的全部前缀数与地址空间），由 build_daily_totals.py 生成
+    try {
+      const tres = await fetch('server_routing/analysis/daily_totals.json', { cache: 'no-cache' });
+      if (tres.ok) {
+        const totals = await tres.json();
+        for (const p of PROTOCOLS) {
+          const tm = new Map();
+          for (const e of (totals[p.key] || [])) tm.set(e.date, e);
+          state.totals[p.key] = tm;
+        }
+      }
+    } catch (err) {
+      state.totals = {};
+    }
+
     state.dates = [...dateSet].sort();
     state.index = state.dates.length - 1;
   }
@@ -249,57 +276,57 @@
     }
   }
 
-  /* ---------- 图表 ---------- */
-  function seriesFor(protoKey, metric) {
-    const m = state.maps[protoKey] || new Map();
+/* ---------- 图表 ---------- */
+  const SIZE_COLOR = '#7c5cd6';
+
+  /* 从某个 Map(date -> entry) 中取出 (全局日期下标, 值) 序列 */
+  function seriesFor(map, key) {
     const xs = [], ys = [];
     state.dates.forEach((d, i) => {
-      const e = m.get(d);
-      if (e && e[metric] != null) {
+      const e = map && map.get(d);
+      if (e && e[key] != null) {
         xs.push(i);
-        ys.push(e[metric]);
+        ys.push(e[key]);
       }
     });
     return { xs, ys };
   }
 
-  function renderChart() {
-    const svg = $('#chart');
+  /* 当前口径下“数量”“地址空间”两条序列的来源 */
+  function currentSeries() {
+    const an = state.maps[state.proto] || new Map();
+    const to = state.totals[state.proto] || new Map();
+    if (state.scope === 'new') {
+      return { count: seriesFor(an, 'count'), space: seriesFor(an, 'size') };
+    }
+    if (state.scope === 'cumulative') {
+      return { count: seriesFor(an, 'unique_total'), space: seriesFor(an, 'cumulative_size') };
+    }
+    return { count: seriesFor(to, 'prefixes'), space: seriesFor(to, 'space') };
+  }
+
+  /* 画一张单轴折线图（面积 + 折线 + 常驻游标 + hover） */
+  function drawChart(svgSel, tipSel, data, opts) {
+    const svg = $(svgSel);
+    const tip = $(tipSel);
     const W = svg.clientWidth || 800;
-    const H = svg.clientHeight || 280;
+    const H = svg.clientHeight || 190;
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
     svg.innerHTML = '';
+    tip.hidden = true;
 
-    const meta = METRICS[state.metric];
-    $('#chart-title').textContent = meta.label();
-    const proto = PROTOCOLS.find(p => p.key === state.proto);
-    $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
+    const xs = data.xs, ys = data.ys;
+    if (!xs.length) return;
 
-    // 双轴模式（both）：前缀数走左轴、地址空间走右轴，两套量级各自归一化
-    const dual = state.metric === 'both';
-    const SIZE_COLOR = '#7c5cd6';
-    const specs = dual
-      ? [
-          { key: 'count', color: proto.color, fmt: n => fmtInt(n), area: true },
-          { key: 'size', color: SIZE_COLOR, fmt: n => fmtAddr(n), area: false },
-        ]
-      : [{ key: state.metric, color: proto.color, fmt: meta.fmt, area: true }];
-
-    for (const s of specs) {
-      const { xs, ys } = seriesFor(state.proto, s.key);
-      s.xs = xs;
-      s.ys = ys;
-      s.max = ys.length && Math.max(...ys) > 0 ? Math.max(...ys) * 1.08 : 1;
-    }
-    if (!specs.some(s => s.xs.length)) return;
-
-    const padL = 64, padR = dual ? 82 : 16, padT = 14, padB = 30;
+    const padL = 64, padR = 16, padT = 12, padB = opts.showXAxis ? 26 : 8;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
     const N = state.dates.length;
 
+    const max = Math.max(...ys);
+    const yMax = max > 0 ? max * 1.08 : 1;
     const xAt = i => padL + (N <= 1 ? plotW / 2 : (i / (N - 1)) * plotW);
-    const yAt = (v, max) => padT + plotH - (v / (max || 1)) * plotH;
+    const yAt = v => padT + plotH - (v / yMax) * plotH;
 
     const NS = 'http://www.w3.org/2000/svg';
     const mk = (tag, attrs) => {
@@ -308,11 +335,11 @@
       return n;
     };
 
-    // 网格与左右 y 轴刻度
+    // y 轴刻度与网格
     const ticks = 4;
-    const leftSpec = specs[0];
     for (let t = 0; t <= ticks; t++) {
-      const y = yAt(leftSpec.max * t / ticks, leftSpec.max);
+      const v = yMax * t / ticks;
+      const y = yAt(v);
       svg.appendChild(mk('line', {
         x1: padL, x2: W - padR, y1: y, y2: y,
         stroke: 'currentColor', 'stroke-opacity': 0.12,
@@ -322,87 +349,69 @@
         x: padL - 10, y: y + 4, 'text-anchor': 'end',
         'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.6,
       });
-      lab.textContent = leftSpec.fmt(leftSpec.max * t / ticks);
+      lab.textContent = opts.fmt(v);
       svg.appendChild(lab);
-      if (dual && specs[1]) {
-        const r = specs[1];
-        const rlab = mk('text', {
-          x: W - padR + 10, y: y + 4, 'text-anchor': 'start',
-          'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.6,
-        });
-        rlab.textContent = r.fmt(r.max * t / ticks);
-        svg.appendChild(rlab);
-      }
     }
 
-    // x 轴日期标签
-    const labelCount = 6;
-    for (let k = 0; k < labelCount; k++) {
-      const i = Math.round(k * (N - 1) / (labelCount - 1));
-      const t = mk('text', {
-        x: xAt(i), y: H - 8, 'text-anchor': k === 0 ? 'start' : (k === labelCount - 1 ? 'end' : 'middle'),
-        'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.6,
-      });
-      t.textContent = state.dates[i].slice(5);
-      svg.appendChild(t);
+    // x 轴日期（只在下面那张图显示，两图共用同一条时间轴）
+    if (opts.showXAxis) {
+      const labelCount = 6;
+      for (let k = 0; k < labelCount; k++) {
+        const i = Math.round(k * (N - 1) / (labelCount - 1));
+        const tx = mk('text', {
+          x: xAt(i), y: H - 8,
+          'text-anchor': k === 0 ? 'start' : (k === labelCount - 1 ? 'end' : 'middle'),
+          'font-size': 11, fill: 'currentColor', 'fill-opacity': 0.6,
+        });
+        tx.textContent = state.dates[i].slice(5);
+        svg.appendChild(tx);
+      }
     }
 
     // 面积 + 折线（按日期连续性分段，缺口断开）
+    let dLine = '', dArea = '', prevX = null;
+    for (let k = 0; k < xs.length; k++) {
+      const x = xAt(xs[k]), y = yAt(ys[k]);
+      const gap = prevX != null && xs[k] - prevX > 1;
+      if (k === 0 || gap) {
+        if (k > 0) dArea += `L${xAt(xs[k - 1])},${padT + plotH}Z`;
+        dLine += `M${x},${y}`;
+        dArea += `M${x},${y}`;
+      } else {
+        dLine += `L${x},${y}`;
+        dArea += `L${x},${y}`;
+      }
+      prevX = xs[k];
+    }
+    dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
+
+    const gid = `grad-${opts.gid}`;
     const defs = mk('defs', {});
+    const grad = mk('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
+    grad.appendChild(mk('stop', { offset: '0%', 'stop-color': opts.color, 'stop-opacity': 0.26 }));
+    grad.appendChild(mk('stop', { offset: '100%', 'stop-color': opts.color, 'stop-opacity': 0.02 }));
+    defs.appendChild(grad);
     svg.appendChild(defs);
-
-    specs.forEach((s, si) => {
-      let dLine = '', dArea = '', prevX = null;
-      for (let k = 0; k < s.xs.length; k++) {
-        const x = xAt(s.xs[k]), y = yAt(s.ys[k], s.max);
-        const gap = prevX != null && s.xs[k] - prevX > 1;
-        if (k === 0 || gap) {
-          if (k > 0) dArea += `L${xAt(s.xs[k - 1])},${padT + plotH}Z`;
-          dLine += `M${x},${y}`;
-          dArea += `M${x},${y}`;
-        } else {
-          dLine += `L${x},${y}`;
-          dArea += `L${x},${y}`;
-        }
-        prevX = s.xs[k];
-      }
-      if (!s.xs.length) return;
-      dArea += `L${xAt(s.xs[s.xs.length - 1])},${padT + plotH}Z`;
-
-      if (s.area) {
-        const gid = `grad-${si}-${s.key}`;
-        const grad = mk('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
-        grad.appendChild(mk('stop', { offset: '0%', 'stop-color': s.color, 'stop-opacity': 0.26 }));
-        grad.appendChild(mk('stop', { offset: '100%', 'stop-color': s.color, 'stop-opacity': 0.02 }));
-        defs.appendChild(grad);
-        svg.appendChild(mk('path', { d: dArea, fill: `url(#${gid})`, stroke: 'none' }));
-      }
-      svg.appendChild(mk('path', {
-        d: dLine, fill: 'none', stroke: s.color, 'stroke-width': 2,
-        'stroke-linejoin': 'round', 'stroke-linecap': 'round',
-      }));
-    });
+    svg.appendChild(mk('path', { d: dArea, fill: `url(#${gid})`, stroke: 'none' }));
+    svg.appendChild(mk('path', {
+      d: dLine, fill: 'none', stroke: opts.color, 'stroke-width': 2,
+      'stroke-linejoin': 'round', 'stroke-linecap': 'round',
+    }));
 
     // 当前日期游标
-    const ci = state.index;
-    const curEntry = (state.maps[state.proto] || new Map()).get(state.dates[ci]);
-    if (curEntry && specs.some(s => curEntry[s.key] != null)) {
-      const cx = xAt(ci);
+    const curK = xs.indexOf(state.index);
+    if (curK >= 0) {
+      const cx = xAt(state.index);
       svg.appendChild(mk('line', {
         x1: cx, x2: cx, y1: padT, y2: padT + plotH,
-        stroke: proto.color, 'stroke-opacity': 0.45, 'stroke-width': 1,
+        stroke: opts.color, 'stroke-opacity': 0.45, 'stroke-width': 1,
       }));
-      for (const s of specs) {
-        if (curEntry[s.key] == null) continue;
-        svg.appendChild(mk('circle', {
-          cx, cy: yAt(curEntry[s.key], s.max), r: 4.5,
-          fill: s.color, stroke: 'var(--card)', 'stroke-width': 2,
-        }));
-      }
+      svg.appendChild(mk('circle', {
+        cx, cy: yAt(ys[curK]), r: 4.5, fill: opts.color, stroke: 'var(--card)', 'stroke-width': 2,
+      }));
     }
 
-    // 交互层
-    const tip = $('#chart-tip');
+    // 交互层：hover 竖线 + tooltip + 点击跳转
     const hoverLine = mk('line', {
       y1: padT, y2: padT + plotH, stroke: 'currentColor',
       'stroke-opacity': 0.35, 'stroke-width': 1, 'stroke-dasharray': '4 4',
@@ -416,7 +425,7 @@
     });
     svg.appendChild(overlay);
 
-    const nearestIndex = evt => {
+    const nearest = evt => {
       const rect = svg.getBoundingClientRect();
       const px = evt.clientX - rect.left;
       const ratio = Math.min(1, Math.max(0, (px - padL) / plotW));
@@ -424,8 +433,7 @@
     };
 
     overlay.addEventListener('mousemove', evt => {
-      const i = nearestIndex(evt);
-      const e = (state.maps[state.proto] || new Map()).get(state.dates[i]);
+      const i = nearest(evt);
       const x = xAt(i);
       hoverLine.style.display = '';
       hoverLine.setAttribute('x1', x);
@@ -433,44 +441,54 @@
 
       const rect = svg.getBoundingClientRect();
       tip.hidden = false;
-      tip.style.left = (x) + 'px';
+      tip.style.left = x + 'px';
       tip.style.top = (evt.clientY - rect.top - 8) + 'px';
       tip.innerHTML = '';
-      const dd = el('div', 'tip-date', state.dates[i]);
-      tip.appendChild(dd);
-      if (e) {
-        for (const s of specs) {
-          if (e[s.key] == null) continue;
-          tip.appendChild(el('div', null, t('chart.value', {
-            label: METRICS[s.key].label(), value: s.fmt(e[s.key]),
-          })));
-        }
-      } else {
-        tip.appendChild(el('div', 'muted', t('chart.nodata')));
-      }
+      tip.appendChild(el('div', 'tip-date', state.dates[i]));
+      const k = xs.indexOf(i);
+      tip.appendChild(el('div', null, k >= 0
+        ? t('chart.value', { label: opts.label, value: opts.fmt(ys[k]) })
+        : t('chart.nodata')));
     });
     overlay.addEventListener('mouseleave', () => {
       hoverLine.style.display = 'none';
       tip.hidden = true;
     });
-    overlay.addEventListener('click', evt => {
-      gotoIndex(nearestIndex(evt));
+    overlay.addEventListener('click', evt => gotoIndex(nearest(evt)));
+  }
+
+  /* 上下两张图：数量、地址空间，共享时间轴与游标 */
+  function renderCharts() {
+    const proto = PROTOCOLS.find(p => p.key === state.proto);
+    const series = currentSeries();
+
+    $('#chart-title').textContent = t('chart.title');
+    $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
+    $('#swatch-count').style.background = proto.color;
+    $('#swatch-space').style.background = SIZE_COLOR;
+
+    drawChart('#chart-count', '#tip-count', series.count, {
+      color: proto.color, fmt: fmtInt, gid: 'count',
+      showXAxis: false, label: t('chart.count'),
+    });
+    drawChart('#chart-space', '#tip-space', series.space, {
+      color: SIZE_COLOR, fmt: fmtAddr, gid: 'space',
+      showXAxis: true, label: t('chart.space'),
     });
 
-    // 图例
     const legend = $('#legend');
     legend.innerHTML = '';
-    for (const s of specs) {
+    const add = (color, text) => {
       const item = el('span', 'item');
       const sw = el('span', 'swatch');
-      sw.style.background = s.color;
+      sw.style.background = color;
       item.appendChild(sw);
-      item.appendChild(document.createTextNode(`${proto.label} · ${METRICS[s.key].label()}`));
+      item.appendChild(document.createTextNode(text));
       legend.appendChild(item);
-    }
-    if (state.dates.length) {
-      legend.appendChild(el('span', 'item', t('legend.days', { n: N })));
-    }
+    };
+    add(proto.color, `${proto.label} · ${t('chart.count')}`);
+    add(SIZE_COLOR, `${proto.label} · ${t('chart.space')}`);
+    legend.appendChild(el('span', 'item', t('legend.days', { n: state.dates.length })));
   }
 
   /* ---------- 时间轴 ---------- */
@@ -491,7 +509,7 @@
     const clamped = Math.min(state.dates.length - 1, Math.max(0, i));
     state.index = clamped;
     syncHash();
-    renderChart();
+    renderCharts();
     renderTimeline();
     renderStats();
     if (reloadPrefixes && !state.playing) loadPrefixes();
@@ -502,10 +520,12 @@
     const box = $('#stats');
     box.innerHTML = '';
     const date = state.dates[state.index];
-    const m = state.maps[state.proto] || new Map();
-    const e = m.get(date);
+    const an = state.maps[state.proto] || new Map();
+    const to = state.totals[state.proto] || new Map();
+    const cur = to.get(date);
+    const cum = an.get(date);
 
-    if (!e) {
+    if (!cur && !cum) {
       const s = el('div', 'stat');
       s.appendChild(el('div', 'k', t('stat.date')));
       s.appendChild(el('div', 'v', '—'));
@@ -514,10 +534,10 @@
       return;
     }
 
-    // 前一个可用日期（用于环比）
+    // 前一个可用日期（环比按当日全量口径）
     let prev = null;
     for (let i = state.index - 1; i >= 0; i--) {
-      const pe = m.get(state.dates[i]);
+      const pe = to.get(state.dates[i]);
       if (pe) { prev = { date: state.dates[i], e: pe }; break; }
     }
 
@@ -530,17 +550,17 @@
       box.appendChild(s);
     };
 
-    mk(t('stat.count'), fmtInt(e.count),
-       prev ? deltaText(prev.e.count, e.count) : '',
-       prev && e.count >= prev.e.count ? 'up' : 'down');
+    mk(t('stat.total_count'), cur ? fmtInt(cur.prefixes) : '—',
+       prev && cur ? deltaText(prev.e.prefixes, cur.prefixes) : '',
+       prev && cur && cur.prefixes >= prev.e.prefixes ? 'up' : 'down');
 
-    mk(t('stat.size'), fmtAddr(e.size),
-       prev ? deltaText(prev.e.size, e.size) : '',
-       prev && e.size >= prev.e.size ? 'up' : 'down');
+    mk(t('stat.total_size'), cur ? fmtAddr(cur.space) : '—',
+       prev && cur ? deltaText(prev.e.space, cur.space) : '',
+       prev && cur && cur.space >= prev.e.space ? 'up' : 'down');
 
-    mk(t('stat.unique_total'), fmtInt(e.unique_total), t('stat.asof', { date }));
+    mk(t('stat.unique_total'), cum ? fmtInt(cum.unique_total) : '—', t('stat.asof', { date }));
 
-    mk(t('stat.cumulative_size'), fmtAddr(e.cumulative_size), t('stat.asof', { date }));
+    mk(t('stat.cumulative_size'), cum ? fmtAddr(cum.cumulative_size) : '—', t('stat.asof', { date }));
 
     const prevTxt = prev
       ? t('stat.vs_prev', { date: prev.date, days: daysBetween(prev.date, date) })
@@ -699,7 +719,7 @@
   /* ---------- 汇总渲染 ---------- */
   function renderAll() {
     renderTabs();
-    renderChart();
+    renderCharts();
     renderTimeline();
     renderStats();
     loadPrefixes();
@@ -753,10 +773,9 @@
     $('#prev-day').onclick = () => gotoIndex(state.index - 1);
     $('#next-day').onclick = () => gotoIndex(state.index + 1);
     $('#play-btn').onclick = togglePlay;
-    $('#metric').onchange = e => {
-      state.metric = e.target.value;
-      renderChart();
-      renderStats();
+    $('#scope').onchange = e => {
+      state.scope = e.target.value;
+      renderCharts();
     };
     let filterTimer = null;
     $('#prefix-filter').addEventListener('input', e => {
@@ -776,7 +795,7 @@
     let rid = null;
     window.addEventListener('resize', () => {
       cancelAnimationFrame(rid);
-      rid = requestAnimationFrame(renderChart);
+      rid = requestAnimationFrame(renderCharts);
     });
   }
 
