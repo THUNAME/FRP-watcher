@@ -26,6 +26,7 @@
     proto: 'ICMPv6',
     scope: 'daily',    // daily=当日全量 | new=每日新增 | cumulative=累计去重
     totals: {},        // { proto: Map(date -> {prefixes, space}) }
+    valid: {},         // { proto: Set(date) } 当日是否有“有效”扫描结果
     index: 0,           // 当前日期在 dates 中的下标
     prefixCache: new Map(),
     prefixRows: [],
@@ -99,7 +100,7 @@
       'chart.estimated': '（相邻日期插值）',
       'gap.head': '数据缺口（断联）：',
       'gap.item': '{from} ~ {to} · {days} 天无数据',
-      'gap.legend': '灰色区域为无数据日期，虚线为相邻日期插值',
+      'gap.legend': '灰色区域为无数据日期（含扫描异常偏低的日期），虚线为相邻日期插值',
       'cite.title': '引用',
       'cite.intro': '如果您在研究中用到这些论文，请引用。',
       'cite.bibtex': 'BibTeX',
@@ -169,7 +170,7 @@
       'chart.estimated': ' (interpolated from adjacent days)',
       'gap.head': 'Data gaps (outage): ',
       'gap.item': '{from} ~ {to} · {days} days missing',
-      'gap.legend': 'Shaded bands mark days without data; dashed lines bridge adjacent days',
+      'gap.legend': 'Shaded bands mark days without usable data (including abnormally low scans); dashed lines bridge adjacent days',
       'cite.title': 'Citation',
       'cite.intro': 'If you find these papers useful in your research, please cite them.',
       'cite.bibtex': 'BibTeX',
@@ -258,6 +259,20 @@
           for (const e of (totals[p.key] || [])) tm.set(e.date, e);
           state.totals[p.key] = tm;
         }
+        
+        // 判定每天的扫描结果是否有效：文件存在但内容几乎为空（掉线/中途中断）也算无效。
+        // 阈值：低于该协议非零前缀数中位数的 10%（且至少 5 个）。
+        for (const p of PROTOCOLS) {
+          const tot = state.totals[p.key] || new Map();
+          const vals = [...tot.values()].map(r => r.prefixes).filter(v => v > 0).sort((a, b) => a - b);
+          const median = vals.length ? vals[Math.floor(vals.length / 2)] : 0;
+          const minValid = Math.max(5, median * 0.1);
+          const valid = new Set();
+          for (const [date, r] of tot) {
+            if (r.prefixes >= minValid) valid.add(date);
+          }
+          state.valid[p.key] = valid;
+        }
       }
     } catch (err) {
       state.totals = {};
@@ -288,12 +303,12 @@
     return ys[a] + (ys[b] - ys[a]) * t2;
   }
 
-  /* 某序列在 [首个实测日, 末个实测日] 内的缺口区间（下标闭区间） */
-  function gapsFor(map, key) {
+  /* 当前协议在 [首个有效日, 末个有效日] 内的缺口区间（下标闭区间） */
+  function gapsFor() {
+    const valid = state.valid[state.proto] || new Set();
     const pts = [];
     state.dates.forEach((d, i) => {
-      const e = map && map.get(d);
-      if (e && e[key] != null) pts.push(i);
+      if (valid.has(d)) pts.push(i);
     });
     const gaps = [];
     for (let k = 1; k < pts.length; k++) {
@@ -326,12 +341,13 @@
 /* ---------- 图表 ---------- */
   const SIZE_COLOR = '#7c5cd6';
 
-  /* 从某个 Map(date -> entry) 中取出 (全局日期下标, 值) 序列 */
+  /* 从某个 Map(date -> entry) 中取出 (全局日期下标, 值) 序列（跳过无有效数据的日期） */
   function seriesFor(map, key) {
     const xs = [], ys = [];
+    const valid = state.valid[state.proto];
     state.dates.forEach((d, i) => {
       const e = map && map.get(d);
-      if (e && e[key] != null) {
+      if (e && e[key] != null && (!valid || valid.has(d))) {
         xs.push(i);
         ys.push(e[key]);
       }
@@ -553,11 +569,8 @@
     const proto = PROTOCOLS.find(p => p.key === state.proto);
     const series = currentSeries();
 
-    // 当前口径下用来判定“该日有无实测”的 map 与键
-    const gapSrc = state.scope === 'daily'
-      ? { map: state.totals[state.proto] || new Map(), key: 'prefixes' }
-      : { map: state.maps[state.proto] || new Map(), key: state.scope === 'new' ? 'count' : 'unique_total' };
-    const gaps = gapsFor(gapSrc.map, gapSrc.key);
+    // 缺口按“当日是否有有效扫描结果”判定，与曲线口径无关
+    const gaps = gapsFor();
 
     $('#chart-title').textContent = t('chart.title');
     $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
@@ -632,7 +645,8 @@
     const date = state.dates[state.index];
     const an = state.maps[state.proto] || new Map();
     const to = state.totals[state.proto] || new Map();
-    const cur = to.get(date);
+    const valid = state.valid[state.proto];
+    const cur = valid && valid.has(date) ? to.get(date) : null;
     const cum = an.get(date);
 
     // 该日无实测（断联缺口）时，用相邻日期线性插值给一个参考值
@@ -716,7 +730,7 @@
 
     $('#prefix-raw').href = `https://github.com/THUNAME/FRP-watcher/blob/main/${url}`;
 
-    if (!state.maps[state.proto]?.get(date)) {
+    if (!state.maps[state.proto]?.get(date) || (state.valid[state.proto] && !state.valid[state.proto].has(date))) {
       state.prefixRows = [];
       state.prefixPage = 0;
       renderPrefixes(t('prefix.empty_no_proto'));
