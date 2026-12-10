@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRP-watcher · IPv6 全响应前缀长期观测</title>
-<meta name="description" content="IPv6 Fully Responsive Prefix 长期观测数据的交互式时间轴浏览器">
+<meta name="description" content="Interactive timeline explorer for long-term IPv6 Fully Responsive Prefix measurements">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -14,12 +14,13 @@
     <div class="brand">
       <span class="dot"></span>
       <h1>FRP-watcher</h1>
-      <span class="sub">IPv6 全响应前缀长期观测</span>
+      <span class="sub" data-i18n="brand.sub">IPv6 全响应前缀长期观测</span>
     </div>
     <nav class="links">
       <a href="https://github.com/THUNAME/FRP-watcher" target="_blank" rel="noopener">GitHub</a>
-      <a href="README.zh.md">说明</a>
-      <button id="theme-btn" class="ghost" title="切换深浅色">主题</button>
+      <a href="README.zh.md" id="docs-link" data-i18n="nav.docs">说明</a>
+      <button id="lang-btn" class="ghost" title="Switch language / 切换语言">EN</button>
+      <button id="theme-btn" class="ghost" data-i18n="nav.theme">主题</button>
     </nav>
   </div>
 </header>
@@ -27,7 +28,7 @@
 <main class="wrap">
 
   <section class="intro">
-    <p>拖动下方时间轴查看任意一天的四协议探测结果；曲线与卡片随游标联动，前缀列表按需加载。曲线口径为“每日新增（去重）”，前缀列表为该日扫描命中的全量前缀。</p>
+    <p data-i18n="intro.text">拖动下方时间轴查看任意一天的四协议探测结果；曲线与卡片随游标联动，前缀列表按需加载。曲线口径为“每日新增（去重）”，前缀列表为该日扫描命中的全量前缀。</p>
     <div class="tabs" id="tabs" role="tablist"></div>
   </section>
 
@@ -38,11 +39,11 @@
         <span class="muted" id="chart-sub"></span>
       </div>
       <div class="chart-controls">
-        <select id="metric" aria-label="选择指标">
-          <option value="count">每日新增前缀数</option>
-          <option value="size">每日新增地址空间</option>
-          <option value="unique_total">累计前缀数（去重）</option>
-          <option value="cumulative_size">累计地址空间（去重）</option>
+        <select id="metric" data-i18n-aria="metric.aria" aria-label="指标">
+          <option value="count" data-i18n="metric.count">每日新增前缀数</option>
+          <option value="size" data-i18n="metric.size">每日新增地址空间</option>
+          <option value="unique_total" data-i18n="metric.unique_total">累计前缀数（去重）</option>
+          <option value="cumulative_size" data-i18n="metric.cumulative_size">累计地址空间（去重）</option>
         </select>
       </div>
     </div>
@@ -55,9 +56,9 @@
 
   <section class="card timeline-card">
     <div class="timeline-head">
-      <button id="prev-day" class="ghost" title="前一天">‹</button>
-      <button id="play-btn" class="primary">播放</button>
-      <button id="next-day" class="ghost" title="后一天">›</button>
+      <button id="prev-day" class="ghost" data-i18n-title="btn.prev_title" title="前一天">‹</button>
+      <button id="play-btn" class="primary" data-i18n="btn.play">播放</button>
+      <button id="next-day" class="ghost" data-i18n-title="btn.next_title" title="后一天">›</button>
       <input id="date-range" type="range" min="0" max="0" value="0" step="1">
       <div class="date-readout"><strong id="cur-date">—</strong><span id="cur-weekday" class="muted"></span></div>
     </div>
@@ -69,17 +70,23 @@
   <section class="card prefixes-card">
     <div class="prefix-head">
       <div class="prefix-title">
-        <h2>当日扫描命中的全部前缀</h2>
-        <p class="muted small" id="prefix-note">该日结果文件全量，含此前已出现过的前缀；与曲线上“每日新增”口径不同。</p>
+        <h2 data-i18n="prefix.title">当日扫描命中的全部前缀</h2>
+        <p class="muted small" id="prefix-note" data-i18n="prefix.note">该日结果文件全量，含此前已出现过的前缀；与曲线上“每日新增”口径不同。</p>
       </div>
       <div class="prefix-controls">
-        <input id="prefix-filter" type="search" placeholder="过滤前缀，如 2001: or /48" autocomplete="off">
-        <a id="prefix-raw" class="ghost" target="_blank" rel="noopener">原始文件</a>
+        <input id="prefix-filter" type="search" data-i18n-placeholder="prefix.filter" placeholder="过滤前缀，如 2001: or /48" autocomplete="off">
+        <a id="prefix-raw" class="ghost" target="_blank" rel="noopener" data-i18n="prefix.raw">原始文件</a>
       </div>
     </div>
     <div class="table-wrap">
       <table class="prefix-table">
-        <thead><tr><th style="width:64px">#</th><th>前缀</th><th style="width:110px">掩码</th></tr></thead>
+        <thead>
+          <tr>
+            <th style="width:64px" data-i18n="prefix.th_index">#</th>
+            <th data-i18n="prefix.th_prefix">前缀</th>
+            <th style="width:110px" data-i18n="prefix.th_length">掩码</th>
+          </tr>
+        </thead>
         <tbody id="prefix-body"></tbody>
       </table>
     </div>
@@ -89,10 +96,10 @@
 </main>
 
 <footer class="wrap foot">
-  <p>数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 <code>server_routing/analysis/analysis_data.json</code> 与按日前缀文件驱动。</p>
-  <p class="muted">每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。</p>
+  <p data-i18n="foot.source">数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 server_routing/analysis/analysis_data.json 与按日前缀文件驱动。</p>
+  <p class="muted" data-i18n="foot.cadence">每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。</p>
 </footer>
 
-<script src="assets/app.js?v=20261209"></script>
+<script src="assets/app.js?v=20261210c"></script>
 </body>
 </html>

@@ -17,16 +17,17 @@
   ];
 
   const METRICS = {
-    count: { label: '每日新增前缀数', fmt: n => fmtInt(n) },
-    size: { label: '每日新增地址空间', fmt: n => fmtAddr(n) },
-    unique_total: { label: '累计前缀数（去重）', fmt: n => fmtInt(n) },
-    cumulative_size: { label: '累计地址空间（去重）', fmt: n => fmtAddr(n) },
+    count: { label: () => t('metric.count'), fmt: n => fmtInt(n) },
+    size: { label: () => t('metric.size'), fmt: n => fmtAddr(n) },
+    unique_total: { label: () => t('metric.unique_total'), fmt: n => fmtInt(n) },
+    cumulative_size: { label: () => t('metric.cumulative_size'), fmt: n => fmtAddr(n) },
   };
 
   const PAGE_SIZE = 100;
 
   const state = {
     raw: null,
+    lang: 'zh',
     dates: [],          // 全局日期轴（升序）
     maps: {},           // { proto: Map(date -> entry) }
     proto: 'ICMPv6',
@@ -39,6 +40,121 @@
     playing: false,
     playTimer: null,
   };
+
+  /* ---------- 国际化 ---------- */
+  const I18N = {
+    zh: {
+      'page.title': 'FRP-watcher · IPv6 全响应前缀长期观测',
+      'brand.sub': 'IPv6 全响应前缀长期观测',
+      'nav.docs': '说明',
+      'nav.theme': '主题',
+      'intro.text': '拖动下方时间轴查看任意一天的四协议探测结果；曲线与卡片随游标联动，前缀列表按需加载。曲线口径为“每日新增（去重）”，前缀列表为该日扫描命中的全量前缀。',
+      'metric.count': '每日新增前缀数',
+      'metric.size': '每日新增地址空间',
+      'metric.unique_total': '累计前缀数（去重）',
+      'metric.cumulative_size': '累计地址空间（去重）',
+      'btn.play': '播放',
+      'btn.pause': '暂停',
+      'btn.prev_title': '前一天',
+      'btn.next_title': '后一天',
+      'prefix.title': '当日扫描命中的全部前缀',
+      'prefix.note': '该日结果文件全量，含此前已出现过的前缀；与曲线上“每日新增”口径不同。',
+      'prefix.filter': '过滤前缀，如 2001: or /48',
+      'prefix.raw': '原始文件',
+      'prefix.th_index': '#',
+      'prefix.th_prefix': '前缀',
+      'prefix.th_length': '掩码',
+      'prefix.loading': '加载中…',
+      'prefix.failed': '前缀文件加载失败（{msg}），可点“原始文件”查看',
+      'prefix.empty_no_proto': '该日无此协议结果',
+      'prefix.empty_filter': '没有匹配的前缀',
+      'prefix.empty_day': '该日无数据',
+      'pager.summary': '{n} 条（过滤自 {total}）· 第 {page}/{pages} 页',
+      'pager.summary_simple': '{n} 条 · 第 {page}/{pages} 页',
+      'pager.prev': '上一页',
+      'pager.next': '下一页',
+      'stat.date': '当日数据',
+      'stat.count': '当日新增前缀数',
+      'stat.size': '当日新增地址空间',
+      'stat.unique_total': '累计前缀数（去重）',
+      'stat.cumulative_size': '累计地址空间',
+      'stat.continuity': '数据连续性',
+      'stat.asof': '截至 {date}',
+      'stat.delta': '环比 {sign}{pct}%',
+      'stat.no_prev': '无更早数据可比',
+      'stat.vs_prev': '较上次 {date}（间隔 {days} 天）',
+      'stat.no_proto': '该日无此协议结果',
+      'stat.gap': '{days} 天',
+      'stat.gap_one': '{days} 天',
+      'metric.aria': '指标',
+      'legend.days': '共 {n} 天',
+      'chart.nodata': '该日无数据',
+      'chart.value': '{label}：{value}',
+      'foot.source': '数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 server_routing/analysis/analysis_data.json 与按日前缀文件驱动。',
+      'foot.cadence': '每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。',
+      'data.failed': 'analysis_data.json 加载失败（{status}）',
+    },
+    en: {
+      'page.title': 'FRP-watcher · Long-term IPv6 Fully Responsive Prefix Monitoring',
+      'brand.sub': 'Long-term IPv6 FRP monitoring',
+      'nav.docs': 'Docs',
+      'nav.theme': 'Theme',
+      'intro.text': 'Drag the timeline to inspect any single day across the four protocols. The chart and cards follow the cursor; the prefix table loads on demand. Chart values are daily additions (deduplicated), while the table lists every prefix that responded that day.',
+      'metric.count': 'Daily new prefixes',
+      'metric.size': 'Daily new address space',
+      'metric.unique_total': 'Cumulative prefixes (dedup)',
+      'metric.cumulative_size': 'Cumulative address space (dedup)',
+      'btn.play': 'Play',
+      'btn.pause': 'Pause',
+      'btn.prev_title': 'Previous day',
+      'btn.next_title': 'Next day',
+      'prefix.title': 'All prefixes that responded that day',
+      'prefix.note': 'Full result file for the day, including prefixes seen on earlier days; this differs from the daily-addition metric above.',
+      'prefix.filter': 'Filter prefixes, e.g. 2001: or /48',
+      'prefix.raw': 'Raw file',
+      'prefix.th_index': '#',
+      'prefix.th_prefix': 'Prefix',
+      'prefix.th_length': 'Length',
+      'prefix.loading': 'Loading…',
+      'prefix.failed': 'Failed to load prefix file ({msg}); see the raw file link',
+      'prefix.empty_no_proto': 'No result for this protocol on this day',
+      'prefix.empty_filter': 'No matching prefixes',
+      'prefix.empty_day': 'No data for this day',
+      'pager.summary': '{n} entries (filtered from {total}) · page {page}/{pages}',
+      'pager.summary_simple': '{n} entries · page {page}/{pages}',
+      'pager.prev': 'Prev',
+      'pager.next': 'Next',
+      'stat.date': 'Data for the day',
+      'stat.count': 'New prefixes that day',
+      'stat.size': 'New address space that day',
+      'stat.unique_total': 'Cumulative prefixes (dedup)',
+      'stat.cumulative_size': 'Cumulative address space',
+      'stat.continuity': 'Data continuity',
+      'stat.asof': 'as of {date}',
+      'stat.delta': 'vs prev {sign}{pct}%',
+      'stat.no_prev': 'No earlier data to compare',
+      'stat.vs_prev': 'vs {date} ({days}-day gap)',
+      'stat.no_proto': 'No result for this protocol on this day',
+      'stat.gap': '{days} days',
+      'stat.gap_one': '{days} day',
+      'metric.aria': 'Metric',
+      'legend.days': '{n} days',
+      'chart.nodata': 'no data',
+      'chart.value': '{label}: {value}',
+      'foot.source': 'Data source: daily BGP IPv6 prefix scans (ICMPv6 / TCP80 / TCP443 / UDP53), driven by server_routing/analysis/analysis_data.json and the daily prefix files.',
+      'foot.cadence': 'Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.',
+      'data.failed': 'Failed to load analysis_data.json ({status})',
+    },
+  };
+
+  function t(key, vars) {
+    const dict = I18N[state.lang] || I18N.zh;
+    let s = dict[key] != null ? dict[key] : key;
+    if (vars) {
+      for (const k in vars) s = s.replace(new RegExp(`\\{${k}\\}`, 'g'), vars[k]);
+    }
+    return s;
+  }
 
   const $ = sel => document.querySelector(sel);
   const el = (tag, cls, text) => {
@@ -73,8 +189,10 @@
   const f2d = f => `${f.slice(0, 4)}-${f.slice(4, 6)}-${f.slice(6, 8)}`;
 
   function weekdayOf(iso) {
-    const w = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    return w[new Date(iso + 'T00:00:00Z').getUTCDay()];
+    const zh = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+    const en = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const i = new Date(iso + 'T00:00:00Z').getUTCDay();
+    return state.lang === 'en' ? en[i] : zh[i];
   }
   function daysBetween(a, b) {
     return Math.round((new Date(b + 'T00:00:00Z') - new Date(a + 'T00:00:00Z')) / 86400000);
@@ -83,7 +201,7 @@
   /* ---------- 数据加载 ---------- */
   async function loadData() {
     const res = await fetch('server_routing/analysis/analysis_data.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error(`analysis_data.json 加载失败：${res.status}`);
+    if (!res.ok) throw new Error(t('data.failed', { status: res.status }));
     const raw = await res.json();
 
     const dateSet = new Set();
@@ -144,7 +262,7 @@
     svg.innerHTML = '';
 
     const meta = METRICS[state.metric];
-    $('#chart-title').textContent = meta.label;
+    $('#chart-title').textContent = meta.label();
     const proto = PROTOCOLS.find(p => p.key === state.proto);
     $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
 
@@ -285,9 +403,11 @@
       const dd = el('div', 'tip-date', state.dates[i]);
       tip.appendChild(dd);
       if (e) {
-        tip.appendChild(el('div', null, `${METRICS[state.metric].label}：${meta.fmt(e[state.metric])}`));
+        tip.appendChild(el('div', null, t('chart.value', {
+          label: METRICS[state.metric].label(), value: meta.fmt(e[state.metric]),
+        })));
       } else {
-        tip.appendChild(el('div', 'muted', '该日无数据'));
+        tip.appendChild(el('div', 'muted', t('chart.nodata')));
       }
     });
     overlay.addEventListener('mouseleave', () => {
@@ -305,10 +425,10 @@
     const sw = el('span', 'swatch');
     sw.style.background = color;
     item.appendChild(sw);
-    item.appendChild(document.createTextNode(`${proto.label} · ${METRICS[state.metric].label}`));
+    item.appendChild(document.createTextNode(`${proto.label} · ${METRICS[state.metric].label()}`));
     legend.appendChild(item);
     if (state.dates.length) {
-      legend.appendChild(el('span', 'item', `共 ${N} 天`));
+      legend.appendChild(el('span', 'item', t('legend.days', { n: N })));
     }
   }
 
@@ -346,9 +466,9 @@
 
     if (!e) {
       const s = el('div', 'stat');
-      s.appendChild(el('div', 'k', '当日数据'));
+      s.appendChild(el('div', 'k', t('stat.date')));
       s.appendChild(el('div', 'v', '—'));
-      s.appendChild(el('div', 'd', '该日无此协议结果'));
+      s.appendChild(el('div', 'd', t('stat.no_proto')));
       box.appendChild(s);
       return;
     }
@@ -369,25 +489,28 @@
       box.appendChild(s);
     };
 
-    mk('当日新增前缀数', fmtInt(e.count),
+    mk(t('stat.count'), fmtInt(e.count),
        prev ? deltaText(prev.e.count, e.count) : '',
        prev && e.count >= prev.e.count ? 'up' : 'down');
 
-    mk('当日新增地址空间', fmtAddr(e.size),
+    mk(t('stat.size'), fmtAddr(e.size),
        prev ? deltaText(prev.e.size, e.size) : '',
        prev && e.size >= prev.e.size ? 'up' : 'down');
 
-    mk('累计前缀数（去重）', fmtInt(e.unique_total), `截至 ${date}`);
+    mk(t('stat.unique_total'), fmtInt(e.unique_total), t('stat.asof', { date }));
 
-    mk('累计地址空间', fmtAddr(e.cumulative_size), `截至 ${date}`);
+    mk(t('stat.cumulative_size'), fmtAddr(e.cumulative_size), t('stat.asof', { date }));
 
     const prevTxt = prev
-      ? `较上次 ${prev.date}（间隔 ${daysBetween(prev.date, date)} 天）`
-      : '无更早数据可比';
+      ? t('stat.vs_prev', { date: prev.date, days: daysBetween(prev.date, date) })
+      : t('stat.no_prev');
     const s = el('div', 'stat');
-    s.appendChild(el('div', 'k', '数据连续性'));
+    s.appendChild(el('div', 'k', t('stat.continuity')));
     const gapDays = prev ? daysBetween(prev.date, date) : null;
-    s.appendChild(el('div', 'v', gapDays == null ? '—' : `${gapDays} 天`));
+    const gapTxt = gapDays == null
+      ? '—'
+      : (gapDays === 1 ? t('stat.gap_one', { days: gapDays }) : t('stat.gap', { days: gapDays }));
+    s.appendChild(el('div', 'v', gapTxt));
     s.appendChild(el('div', 'd', prevTxt));
     box.appendChild(s);
   }
@@ -396,7 +519,7 @@
     if (!prev) return '';
     const pct = ((cur - prev) / prev) * 100;
     const sign = pct > 0 ? '+' : '';
-    return `环比 ${sign}${pct.toFixed(1)}%`;
+    return t('stat.delta', { sign, pct: pct.toFixed(1) });
   }
 
   /* ---------- 当日前缀 ---------- */
@@ -412,13 +535,13 @@
     if (!state.maps[state.proto]?.get(date)) {
       state.prefixRows = [];
       state.prefixPage = 0;
-      renderPrefixes('该日无此协议结果');
+      renderPrefixes(t('prefix.empty_no_proto'));
       return;
     }
 
     let rows = state.prefixCache.get(cacheKey);
     if (!rows) {
-      $('#pager').textContent = '加载中…';
+      $('#pager').textContent = t('prefix.loading');
       const tbody = $('#prefix-body');
       tbody.innerHTML = '';
       try {
@@ -430,7 +553,7 @@
       } catch (err) {
         state.prefixRows = [];
         state.prefixPage = 0;
-        renderPrefixes(`前缀文件加载失败（${err.message}），可点“原始文件”查看`);
+        renderPrefixes(t('prefix.failed', { msg: err.message }));
         return;
       }
     }
@@ -450,7 +573,7 @@
 
     if (!rows.length) {
       const tr = el('tr');
-      const td = el('td', 'muted', emptyText || (f ? '没有匹配的前缀' : '该日无数据'));
+      const td = el('td', 'muted', emptyText || (f ? t('prefix.empty_filter') : t('prefix.empty_day')));
       td.colSpan = 3;
       td.style.textAlign = 'center';
       td.style.padding = '28px';
@@ -475,8 +598,9 @@
     });
     tbody.appendChild(frag);
 
-    const info = el('span', null,
-      `${fmtInt(rows.length)} 条${f ? `（过滤自 ${fmtInt(state.prefixRows.length)}）` : ''} · 第 ${state.prefixPage + 1}/${totalPages} 页`);
+    const info = el('span', null, f
+      ? t('pager.summary', { n: fmtInt(rows.length), total: fmtInt(state.prefixRows.length), page: state.prefixPage + 1, pages: totalPages })
+      : t('pager.summary_simple', { n: fmtInt(rows.length), page: state.prefixPage + 1, pages: totalPages }));
     pager.appendChild(info);
 
     const mkBtn = (label, delta, disabled) => {
@@ -489,15 +613,15 @@
       };
       return b;
     };
-    pager.appendChild(mkBtn('上一页', -1, state.prefixPage === 0));
-    pager.appendChild(mkBtn('下一页', 1, state.prefixPage >= totalPages - 1));
+    pager.appendChild(mkBtn(t('pager.prev'), -1, state.prefixPage === 0));
+    pager.appendChild(mkBtn(t('pager.next'), 1, state.prefixPage >= totalPages - 1));
   }
 
   /* ---------- 播放 ---------- */
   function togglePlay() {
     state.playing = !state.playing;
     const btn = $('#play-btn');
-    btn.textContent = state.playing ? '暂停' : '播放';
+    btn.textContent = state.playing ? t('btn.pause') : t('btn.play');
     if (state.playing) {
       state.playTimer = setInterval(() => {
         if (state.index >= state.dates.length - 1) {
@@ -552,8 +676,36 @@
     };
   }
 
+  /* ---------- 语言 ---------- */
+  function initLang() {
+    const saved = localStorage.getItem('frp-lang');
+    if (saved === 'zh' || saved === 'en') {
+      state.lang = saved;
+    } else {
+      state.lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    }
+  }
+
+  function applyI18n() {
+    document.documentElement.lang = state.lang === 'zh' ? 'zh-CN' : 'en';
+    document.title = t('page.title');
+    document.querySelectorAll('[data-i18n]').forEach(n => { n.textContent = t(n.dataset.i18n); });
+    document.querySelectorAll('[data-i18n-title]').forEach(n => { n.title = t(n.dataset.i18nTitle); });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach(n => { n.placeholder = t(n.dataset.i18nPlaceholder); });
+    document.querySelectorAll('[data-i18n-aria]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.i18nAria)); });
+    $('#docs-link').href = state.lang === 'zh' ? 'README.zh.md' : 'README.md';
+    $('#lang-btn').textContent = state.lang === 'zh' ? 'EN' : '中文';
+    $('#play-btn').textContent = state.playing ? t('btn.pause') : t('btn.play');
+  }
+
   /* ---------- 事件绑定 ---------- */
   function bind() {
+    $('#lang-btn').onclick = () => {
+      state.lang = state.lang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('frp-lang', state.lang);
+      applyI18n();
+      renderAll();
+    };
     $('#date-range').addEventListener('input', e => {
       gotoIndex(Number(e.target.value));
     });
@@ -590,6 +742,8 @@
   /* ---------- 启动 ---------- */
   async function main() {
     initTheme();
+    initLang();
+    applyI18n();
     bind();
     try {
       await loadData();

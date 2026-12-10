@@ -12,7 +12,7 @@ Browse any single day of the four-protocol results with a draggable timeline, sw
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-The page reads the same data as this repository (`server_routing/analysis/analysis_data.json` plus the daily prefix files) and updates automatically with each daily upload. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site.
+The page reads the same data as this repository (`server_routing/analysis/analysis_data.json` plus the daily prefix files) and updates automatically with each daily upload. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page is bilingual (Chinese/English) with a toggle in the top bar.
 
 ### BGP IPv6 Routing Prefix Analysis
 

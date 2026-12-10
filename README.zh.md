@@ -12,7 +12,7 @@
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-页面数据与仓库同源（`server_routing/analysis/analysis_data.json` 与逐日前缀文件），随每日上传自动更新。GitHub 的 README 不支持脚本交互，因此时间轴以 GitHub Pages 静态站点托管。
+页面数据与仓库同源（`server_routing/analysis/analysis_data.json` 与逐日前缀文件），随每日上传自动更新。GitHub 的 README 不支持脚本交互，因此时间轴以 GitHub Pages 静态站点托管。页面提供中英双语切换（右上角）。
 
 ### BGP IPv6 路由前缀分析
 
