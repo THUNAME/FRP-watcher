@@ -442,21 +442,16 @@
         dSolid += `L${x},${y}`;
         dArea += `L${x},${y}`;
       } else {
+        // 跨缺口：曲线用虚线连接，面积则断开，不跨越无数据区间
         dDash += `M${px},${py}L${x},${y}`;
-        dArea += `L${x},${y}`;
+        dArea += `L${px},${padT + plotH}Z`;
+        dArea += `M${x},${y}`;
         dSolid += `M${x},${y}`;
       }
     }
     dArea += `L${xAt(xs[xs.length - 1])},${padT + plotH}Z`;
 
-    const gid = `grad-${opts.gid}`;
-    const defs = mk('defs', {});
-    const grad = mk('linearGradient', { id: gid, x1: 0, y1: 0, x2: 0, y2: 1 });
-    grad.appendChild(mk('stop', { offset: '0%', 'stop-color': opts.color, 'stop-opacity': 0.26 }));
-    grad.appendChild(mk('stop', { offset: '100%', 'stop-color': opts.color, 'stop-opacity': 0.02 }));
-    defs.appendChild(grad);
-    svg.appendChild(defs);
-    svg.appendChild(mk('path', { d: dArea, fill: `url(#${gid})`, stroke: 'none' }));
+    svg.appendChild(mk('path', { d: dArea, fill: opts.color, 'fill-opacity': 0.12, stroke: 'none' }));
     svg.appendChild(mk('path', {
       d: dSolid, fill: 'none', stroke: opts.color, 'stroke-width': 2,
       'stroke-linejoin': 'round', 'stroke-linecap': 'round',
