@@ -20,7 +20,7 @@
 
   const state = {
     raw: null,
-    lang: 'zh',
+    lang: 'en',
     dates: [],          // 全局日期轴（升序）
     maps: {},           // { proto: Map(date -> entry) }
     proto: 'ICMPv6',
@@ -97,7 +97,7 @@
       'cite.title': '引用',
       'cite.intro': '如果您在研究中用到这些论文，请引用。',
       'cite.bibtex': 'BibTeX',
-      'foot.source': '数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 server_routing/analysis/analysis_data.json 与按日前缀文件驱动。',
+      'foot.source': '数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 analysis_data.json、daily_totals.json 与逐日前缀文件驱动。',
       'foot.cadence': '每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。',
       'data.failed': 'analysis_data.json 加载失败（{status}）',
     },
@@ -161,7 +161,7 @@
       'cite.title': 'Citation',
       'cite.intro': 'If you find these papers useful in your research, please cite them.',
       'cite.bibtex': 'BibTeX',
-      'foot.source': 'Data source: daily BGP IPv6 prefix scans (ICMPv6 / TCP80 / TCP443 / UDP53), driven by server_routing/analysis/analysis_data.json and the daily prefix files.',
+      'foot.source': 'Data source: daily BGP IPv6 prefix scans (ICMPv6 / TCP80 / TCP443 / UDP53), driven by analysis_data.json, daily_totals.json and the daily prefix files.',
       'foot.cadence': 'Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.',
       'data.failed': 'Failed to load analysis_data.json ({status})',
     },
@@ -739,12 +739,9 @@
 
   /* ---------- 语言 ---------- */
   function initLang() {
+    // 官网默认英文；用户手动切换过则以 localStorage 为准
     const saved = localStorage.getItem('frp-lang');
-    if (saved === 'zh' || saved === 'en') {
-      state.lang = saved;
-    } else {
-      state.lang = (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
-    }
+    state.lang = (saved === 'zh' || saved === 'en') ? saved : 'en';
   }
 
   function applyI18n() {
