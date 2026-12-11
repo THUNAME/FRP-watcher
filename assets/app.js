@@ -27,6 +27,8 @@
     scope: 'daily',    // daily=当日全量 | new=每日新增 | cumulative=累计去重
     totals: {},        // { proto: Map(date -> {prefixes, space}) }
     valid: {},         // { proto: Set(date) } 当日是否有“有效”扫描结果
+    asStats: {},       // { proto: Map(date -> {as_count, ...}) }
+    asMeta: null,      // as_stats.json 的 _meta
     index: 0,           // 当前日期在 dates 中的下标
     prefixCache: new Map(),
     prefixRows: [],
@@ -49,6 +51,9 @@
       'chart.title': '每日 FRP 数量与地址空间',
       'chart.count': '每日 FRP 数量',
       'chart.space': '每日地址空间',
+      'chart.as': '每日涉及的 AS 数',
+      'chart.as_cumulative': '累计 AS 数',
+      'as.note': '（AS 归属基于 {date} 的 BGP 表快照）',
       'scope.daily': '每日全量',
       'scope.new': '每日新增（去重）',
       'scope.cumulative': '累计（去重）',
@@ -79,6 +84,8 @@
       'stat.date': '当日数据',
       'stat.total_count': '当日 FRP 数量',
       'stat.total_size': '当日地址空间',
+      'stat.as_count': '当日 AS 数',
+      'stat.as_cumulative': '累计 AS 数',
       'stat.count': '当日新增前缀数',
       'stat.size': '当日新增地址空间',
       'stat.unique_total': '累计前缀数（去重）',
@@ -101,6 +108,9 @@
       'gap.head': '数据缺口（断联）：',
       'gap.item': '{from} ~ {to} · {days} 天无数据',
       'gap.legend': '灰色区域为无数据日期（含扫描异常偏低的日期），虚线为相邻日期插值',
+      'topas.title': '当日前缀最多的 AS：',
+      'topas.unmatched': '另有 {n} 个前缀未匹配到 AS',
+      'topas.unmatched_short': '{n} 个前缀未匹配 AS',
       'cite.title': '引用',
       'cite.intro': '如果您在研究中用到这些论文，请引用。',
       'cite.bibtex': 'BibTeX',
@@ -119,6 +129,9 @@
       'chart.title': 'Daily FRP count and address space',
       'chart.count': 'Daily FRP count',
       'chart.space': 'Daily address space',
+      'chart.as': 'ASes involved per day',
+      'chart.as_cumulative': 'Cumulative ASes',
+      'as.note': ' (AS attribution based on the BGP snapshot of {date})',
       'scope.daily': 'Daily totals',
       'scope.new': 'Daily additions (dedup)',
       'scope.cumulative': 'Cumulative (dedup)',
@@ -149,6 +162,8 @@
       'stat.date': 'Data for the day',
       'stat.total_count': 'FRP count that day',
       'stat.total_size': 'Address space that day',
+      'stat.as_count': 'ASes that day',
+      'stat.as_cumulative': 'Cumulative ASes',
       'stat.count': 'New prefixes that day',
       'stat.size': 'New address space that day',
       'stat.unique_total': 'Cumulative prefixes (dedup)',
@@ -171,6 +186,9 @@
       'gap.head': 'Data gaps (outage): ',
       'gap.item': '{from} ~ {to} · {days} days missing',
       'gap.legend': 'Shaded bands mark days without usable data (including abnormally low scans); dashed lines bridge adjacent days',
+      'topas.title': 'Top ASes that day: ',
+      'topas.unmatched': '{n} prefixes without an AS match',
+      'topas.unmatched_short': '{n} prefixes unmatched',
       'cite.title': 'Citation',
       'cite.intro': 'If you find these papers useful in your research, please cite them.',
       'cite.bibtex': 'BibTeX',
@@ -278,6 +296,22 @@
       state.totals = {};
     }
 
+    // AS 归属统计（build_as_stats.py 生成，口径为当日全量前缀）
+    try {
+      const ares = await fetch('server_routing/analysis/as_stats.json', { cache: 'no-cache' });
+      if (ares.ok) {
+        const asd = await ares.json();
+        state.asMeta = asd._meta || null;
+        for (const p of PROTOCOLS) {
+          const am = new Map();
+          for (const e of (asd[p.key] || [])) am.set(e.date, e);
+          state.asStats[p.key] = am;
+        }
+      }
+    } catch (err) {
+      state.asStats = {};
+    }
+
     // 完整日历轴：断联造成的缺失日期也要占位，才能在图上标出缺口
     // （若只用有数据的日子，曲线会把缺口压缩掉，看不出断联）
     const known = [...dateSet].sort();
@@ -340,6 +374,7 @@
 
 /* ---------- 图表 ---------- */
   const SIZE_COLOR = '#7c5cd6';
+  const AS_COLOR = '#2f9e8f';
 
   /* 从某个 Map(date -> entry) 中取出 (全局日期下标, 值) 序列（跳过无有效数据的日期） */
   function seriesFor(map, key) {
@@ -386,7 +421,7 @@
     const plotH = H - padT - padB;
     const N = state.dates.length;
 
-    const max = Math.max(...ys);
+    const max = Math.max(...ys, ...((opts.secondary && opts.secondary.ys) || [0]));
     const yMax = max > 0 ? max * 1.08 : 1;
     const xAt = i => padL + (N <= 1 ? plotW / 2 : (i / (N - 1)) * plotW);
     const yAt = v => padT + plotH - (v / yMax) * plotH;
@@ -499,6 +534,19 @@
       }));
     }
 
+    // 次要序列（如累计 AS 数）：虚线，无面积
+    if (opts.secondary && opts.secondary.xs.length) {
+      let d2 = '';
+      opts.secondary.xs.forEach((i, k) => {
+        const x = xAt(i), y = yAt(opts.secondary.ys[k]);
+        d2 += (k === 0 ? `M${x},${y}` : `L${x},${y}`);
+      });
+      svg.appendChild(mk('path', {
+        d: d2, fill: 'none', stroke: opts.secondary.color, 'stroke-width': 1.6,
+        'stroke-dasharray': '5 4', 'stroke-opacity': 0.9,
+      }));
+    }
+
     // 当前日期游标
     const curK = xs.indexOf(state.index);
     if (curK >= 0) {
@@ -510,6 +558,15 @@
       svg.appendChild(mk('circle', {
         cx, cy: yAt(ys[curK]), r: 4.5, fill: opts.color, stroke: 'var(--card)', 'stroke-width': 2,
       }));
+      if (opts.secondary) {
+        const k2 = opts.secondary.xs.indexOf(state.index);
+        if (k2 >= 0) {
+          svg.appendChild(mk('circle', {
+            cx, cy: yAt(opts.secondary.ys[k2]), r: 3.5,
+            fill: 'var(--card)', stroke: opts.secondary.color, 'stroke-width': 1.6,
+          }));
+        }
+      }
     }
 
     // 交互层：hover 竖线 + tooltip + 点击跳转
@@ -556,6 +613,15 @@
           tip.appendChild(el('div', null, t('chart.value', { label: opts.label, value: opts.fmt(v) }) + t('chart.estimated')));
         }
       }
+      if (opts.secondary) {
+        const k2 = opts.secondary.xs.indexOf(i);
+        if (k2 >= 0) {
+          tip.appendChild(el('div', 'muted', t('chart.value', {
+            label: opts.secondary.label,
+            value: (opts.secondary.fmt || opts.fmt)(opts.secondary.ys[k2]),
+          })));
+        }
+      }
     });
     overlay.addEventListener('mouseleave', () => {
       hoverLine.style.display = 'none';
@@ -586,6 +652,41 @@
       showXAxis: true, label: t('chart.space'), gaps,
     });
 
+    // 第三张图：AS 维度（当日涉及的 AS 数 + 累计 AS 数）
+    const asMap = state.asStats[state.proto] || new Map();
+    const asSeries = seriesFor(asMap, 'as_count');
+    const asCum = seriesFor(asMap, 'cumulative_as');
+    $('#swatch-as').style.background = AS_COLOR;
+    $('#as-note').textContent = (state.asMeta && state.asMeta.mapping_mtime)
+      ? t('as.note', { date: state.asMeta.mapping_mtime })
+      : '';
+    drawChart('#chart-as', '#tip-as', asSeries, {
+      color: AS_COLOR, fmt: fmtInt, gid: 'as', showXAxis: false,
+      label: t('chart.as'), gaps,
+      secondary: {
+        xs: asCum.xs, ys: asCum.ys, color: AS_COLOR,
+        label: t('chart.as_cumulative'), fmt: fmtInt,
+      },
+    });
+
+    // 当日 Top AS
+    const validSet = state.valid[state.proto];
+    const asEntry = (validSet && !validSet.has(state.dates[state.index]))
+      ? null : asMap.get(state.dates[state.index]);
+    const topas = $('#topas');
+    topas.innerHTML = '';
+    if (asEntry && asEntry.top && asEntry.top.length) {
+      topas.appendChild(el('span', 'topas-head', t('topas.title')));
+      for (const [asn, cnt] of asEntry.top) {
+        const chip = el('span', 'as-chip', `AS${asn} `);
+        chip.appendChild(el('b', null, fmtInt(cnt)));
+        topas.appendChild(chip);
+      }
+      if (asEntry.unmatched) {
+        topas.appendChild(el('span', 'muted', t('topas.unmatched', { n: fmtInt(asEntry.unmatched) })));
+      }
+    }
+
     // 缺口备注：断联造成的无数据区间（图标灰带），曲线用虚线跨接相邻日期
     const gapBox = $('#gaps');
     gapBox.innerHTML = '';
@@ -611,6 +712,7 @@
     };
     add(proto.color, `${proto.label} · ${t('chart.count')}`);
     add(SIZE_COLOR, `${proto.label} · ${t('chart.space')}`);
+    add(AS_COLOR, `${proto.label} · ${t('chart.as')} / ${t('chart.as_cumulative')}`);
     legend.appendChild(el('span', 'item', t('legend.days', { n: state.dates.length })));
   }
 
@@ -694,6 +796,14 @@
        cur ? fmtAddr(cur.space) : (estSpace != null ? fmtAddr(estSpace) : '—'),
        est ? t('stat.estimated') : (prev && cur ? deltaText(prev.e.space, cur.space) : ''),
        est ? '' : (prev && cur && cur.space >= prev.e.space ? 'up' : 'down'));
+
+    const asE = (state.asStats[state.proto] || new Map()).get(date);
+    const asValid = !valid || valid.has(date);
+    mk(t('stat.as_count'), asE && asValid ? fmtInt(asE.as_count) : '—',
+       asE && asValid ? t('topas.unmatched_short', { n: fmtInt(asE.unmatched) }) : '');
+
+    mk(t('stat.as_cumulative'), asE && asValid ? fmtInt(asE.cumulative_as) : '—',
+       asE && asValid ? t('stat.asof', { date }) : '');
 
     mk(t('stat.unique_total'), cum ? fmtInt(cum.unique_total) : '—', t('stat.asof', { date }));
 

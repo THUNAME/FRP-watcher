@@ -12,7 +12,7 @@
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-页面数据与仓库同源（`server_routing/analysis/analysis_data.json`、`daily_totals.json` 与逐日前缀文件），随每日上传自动更新。页面含两张独立图表——每日 FRP 数量与每日地址空间，可切换“每日全量 / 每日新增（去重）/ 累计（去重）”三种口径（三种口径的数据与图表全部保留，分别对应每日结果文件全量、相对历史累计集合的新增量、以及累计去重值），页面默认英文，右上角可切换中文。因链路/认证断联造成的无数据日期会在图上以灰色带标出，曲线用虚线按相邻日期插值跨接，具体缺口区间列在每张图下方。GitHub 的 README 不支持脚本交互，因此时间轴以 GitHub Pages 静态站点托管。
+页面数据与仓库同源（`server_routing/analysis/analysis_data.json`、`daily_totals.json` 与逐日前缀文件），随每日上传自动更新。页面含两张独立图表——每日 FRP 数量与每日地址空间，第三张图展示 FRP 所属 AS 数（每日涉及 AS 数 + 累计 AS 数）并附当日 Top AS，可切换“每日全量 / 每日新增（去重）/ 累计（去重）”三种口径（三种口径的数据与图表全部保留，分别对应每日结果文件全量、相对历史累计集合的新增量、以及累计去重值），页面默认英文，右上角可切换中文。因链路/认证断联造成的无数据日期会在图上以灰色带标出，曲线用虚线按相邻日期插值跨接，具体缺口区间列在每张图下方。GitHub 的 README 不支持脚本交互，因此时间轴以 GitHub Pages 静态站点托管。
 
 ### 引用
 
@@ -98,6 +98,7 @@ FRP-watcher/
 ├── all_shortest.txt     # 取目前所有累计 FRP 中最短的前缀
 ├── analyze_prefixes.py  # 生成分析图表的脚本
 ├── build_daily_totals.py # 统计每日全量 FRP 数量与地址空间（供页面两张图使用）
+├── build_as_stats.py    # 统计每日 FRP 所属 AS（as_stats.json，供页面 AS 图使用）
 └── README.md            # 英文项目文档（本中文页面为 README.zh.md）
 ```
 
