@@ -29,6 +29,10 @@
     valid: {},         // { proto: Set(date) } 当日是否有“有效”扫描结果
     asStats: {},       // { proto: Map(date -> {as_count, ...}) }
     asMeta: null,      // as_stats.json 的 _meta
+    distributions: {}, // { proto: Map(date -> 固定层值的数组) }
+    distSeries: {},    // { proto: { key: { labels } } }
+    distPromises: {},
+    distErrors: {},
     index: 0,           // 当前日期在 dates 中的下标
     prefixCache: new Map(),
     prefixRows: [],
@@ -111,6 +115,20 @@
       'topas.title': '当日前缀最多的 AS：',
       'topas.unmatched': '另有 {n} 个前缀未匹配到 AS',
       'topas.unmatched_short': '{n} 个前缀未匹配 AS',
+      'dist.title': 'FRP 的 AS 与组织分布',
+      'dist.note': '按整个观测期总量选取固定的 Top 20 层，逐日堆叠至当日全量高度；其余合并为 Other，地址空间按前缀长度求和。',
+      'dist.layers': '图层（Top 20 + Other）',
+      'dist.total': '当日全量',
+      'dist.as_prefix': 'AS · 前缀数量',
+      'dist.as_space': 'AS · 地址空间',
+      'dist.org_prefix': '组织 · 前缀数量',
+      'dist.org_space': '组织 · 地址空间',
+      'dist.other': 'Other（其余合并）',
+      'dist.unmatched': '未匹配 AS',
+      'dist.loading': '分布数据加载中…',
+      'dist.empty': '该日无分布数据',
+      'dist.failed': '分布数据加载失败（{msg}）',
+      'dist.meta': '{date} · {as} 个 AS · {org} 个组织',
       'cite.title': '引用',
       'cite.intro': '如果您在研究中用到这些论文，请引用。',
       'cite.bibtex': 'BibTeX',
@@ -189,6 +207,20 @@
       'topas.title': 'Top ASes that day: ',
       'topas.unmatched': '{n} prefixes without an AS match',
       'topas.unmatched_short': '{n} prefixes unmatched',
+      'dist.title': 'FRP distribution by AS and organization',
+      'dist.note': 'Stable top-20 layers selected by whole-timeline volume are stacked to each day\'s full total; everything else is aggregated into Other. Address space is the sum of prefix sizes.',
+      'dist.layers': 'Layers (Top 20 + Other)',
+      'dist.total': 'Daily total',
+      'dist.as_prefix': 'AS · Prefix count',
+      'dist.as_space': 'AS · Address space',
+      'dist.org_prefix': 'Organization · Prefix count',
+      'dist.org_space': 'Organization · Address space',
+      'dist.other': 'Other (all remaining)',
+      'dist.unmatched': 'Unmatched AS',
+      'dist.loading': 'Loading distribution…',
+      'dist.empty': 'No distribution data for this day',
+      'dist.failed': 'Failed to load distribution ({msg})',
+      'dist.meta': '{date} · {as} ASes · {org} organizations',
       'cite.title': 'Citation',
       'cite.intro': 'If you find these papers useful in your research, please cite them.',
       'cite.bibtex': 'BibTeX',
@@ -323,6 +355,29 @@
     }
     state.dates = axis.length ? axis : known;
     state.index = state.dates.length - 1;
+  }
+
+  /* 分布文件按协议拆分，只有切换到该协议时才加载。 */
+  async function ensureDistribution(proto) {
+    if (state.distributions[proto] || state.distPromises[proto]) return;
+    state.distPromises[proto] = (async () => {
+      try {
+        const res = await fetch(`server_routing/analysis/distribution_${proto}.json`,
+                                { cache: 'no-cache' });
+        if (!res.ok) throw new Error(String(res.status));
+        const raw = await res.json();
+        const days = new Map();
+        for (const [date, entry] of Object.entries(raw.days || {})) days.set(date, entry);
+        state.distributions[proto] = days;
+        state.distSeries[proto] = raw.series || {};
+        delete state.distErrors[proto];
+      } catch (err) {
+        state.distErrors[proto] = err.message;
+      } finally {
+        delete state.distPromises[proto];
+        if (state.proto === proto) renderDistribution();
+      }
+    })();
   }
 
   /* 按前后实测点线性插值（用于缺口日期的 tooltip 与卡片） */
@@ -737,6 +792,7 @@
     renderCharts();
     renderTimeline();
     renderStats();
+    renderDistribution();
     if (reloadPrefixes && !state.playing) loadPrefixes();
   }
 
@@ -925,6 +981,246 @@
     pager.appendChild(mkBtn(t('pager.next'), 1, state.prefixPage >= totalPages - 1));
   }
 
+  /* ---------- AS / 组织堆叠面积图 ---------- */
+  const STACK_COLORS = [
+    '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
+    '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#2f6feb',
+    '#2f9e8f', '#7c5cd6', '#d9a41c', '#5b8ff9', '#61b8a5',
+    '#f6bd16', '#7262fd', '#78b3f8', '#c2147e', '#8a9a5b',
+  ];
+
+  function distLabel(label) {
+    if (label === '__OTHER__') return t('dist.other');
+    if (label === '__UNMATCHED__') return t('dist.unmatched');
+    return label;
+  }
+
+  function stackColor(label, index) {
+    if (label === '__OTHER__') return '#9aa3ad';
+    if (label === '__UNMATCHED__') return '#4b5563';
+    return STACK_COLORS[index % STACK_COLORS.length];
+  }
+
+  function drawStacked(svgSel, tipSel, legendSel, days, series, key, metric, showXAxis) {
+    const svg = $(svgSel), tip = $(tipSel), legend = $(legendSel);
+    const W = svg.clientWidth || 520, H = svg.clientHeight || 220;
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = '';
+    tip.hidden = true;
+    const labels = series.labels || [];
+    const N = state.dates.length;
+    const valid = state.valid[state.proto] || new Set();
+    const order = labels.length ? [labels.length - 1,
+      ...Array.from({ length: labels.length - 1 }, (_, i) => i)] : [];
+    const layers = order.map(source => ({
+      source, label: labels[source], color: stackColor(labels[source], source),
+      lower: Array(N).fill(0), upper: Array(N).fill(0), values: Array(N).fill(0),
+    }));
+    const totals = Array(N).fill(0), present = Array(N).fill(false);
+    let maxTotal = 0;
+    state.dates.forEach((date, i) => {
+      const entry = days.get(date);
+      if (!entry || (valid.size && !valid.has(date)) || !entry[key]) return;
+      present[i] = true;
+      let base = 0;
+      for (const layer of layers) {
+        const value = Number(entry[key][layer.source] || 0);
+        layer.values[i] = value;
+        layer.lower[i] = base;
+        base += value;
+        layer.upper[i] = base;
+      }
+      totals[i] = base;
+      if (base > maxTotal) maxTotal = base;
+    });
+
+    const legendKey = `${state.proto}:${state.lang}`;
+    if (legend.dataset.key !== legendKey) {
+      legend.dataset.key = legendKey;
+      legend.innerHTML = '';
+      labels.forEach((label, i) => {
+        const item = el('span', 'layer');
+        item.title = distLabel(label);
+        const sw = el('span', 'layer-swatch');
+        sw.style.background = stackColor(label, i);
+        item.appendChild(sw);
+        item.appendChild(el('span', 'layer-name', distLabel(label)));
+        legend.appendChild(item);
+      });
+    }
+    if (!maxTotal || !layers.length) return;
+
+    const padL = 64, padR = 14, padT = 12, padB = showXAxis ? 26 : 10;
+    const plotW = W - padL - padR, plotH = H - padT - padB;
+    const yMax = maxTotal * 1.08;
+    const xAt = i => padL + (N <= 1 ? plotW / 2 : i / (N - 1) * plotW);
+    const yAt = v => padT + plotH - v / yMax * plotH;
+    const NS = 'http://www.w3.org/2000/svg';
+    const mk = (tag, attrs) => {
+      const n = document.createElementNS(NS, tag);
+      for (const k in attrs) n.setAttribute(k, attrs[k]);
+      return n;
+    };
+    const fmt = metric === 'space' ? fmtAddr : fmtInt;
+    const segments = () => {
+      const result = [];
+      let current = [];
+      for (let i = 0; i <= N; i++) {
+        if (i < N && present[i]) current.push(i);
+        else if (current.length) { result.push(current); current = []; }
+      }
+      return result;
+    };
+    const segs = segments();
+
+    // Other 在最底层，其余 Top20 依次堆叠；每一段在断联处独立闭合。
+    for (const layer of layers) {
+      for (const seg of segs) {
+        if (seg.length === 1) {
+          const i = seg[0];
+          if (layer.upper[i] > layer.lower[i]) {
+            svg.appendChild(mk('rect', {
+              x: xAt(i) - 0.75, y: yAt(layer.upper[i]), width: 1.5,
+              height: Math.max(0.5, yAt(layer.lower[i]) - yAt(layer.upper[i])),
+              fill: layer.color, 'fill-opacity': 0.84,
+            }));
+          }
+          continue;
+        }
+        let d = '';
+        seg.forEach((i, k) => { d += `${k ? 'L' : 'M'}${xAt(i)},${yAt(layer.upper[i])}`; });
+        for (let k = seg.length - 1; k >= 0; k--) {
+          const i = seg[k];
+          d += `L${xAt(i)},${yAt(layer.lower[i])}`;
+        }
+        d += 'Z';
+        svg.appendChild(mk('path', {
+          d, fill: layer.color, 'fill-opacity': 0.84,
+          stroke: 'var(--card)', 'stroke-width': 0.18, 'stroke-linejoin': 'round',
+        }));
+      }
+    }
+
+    // 总高度轮廓，便于和原“每日全量”折线直接对照。
+    for (const seg of segs) {
+      let d = '';
+      seg.forEach((i, k) => { d += `${k ? 'L' : 'M'}${xAt(i)},${yAt(totals[i])}`; });
+      svg.appendChild(mk('path', {
+        d, fill: 'none', stroke: 'var(--fg)', 'stroke-opacity': 0.38, 'stroke-width': 0.8,
+      }));
+    }
+
+    const ticks = 4;
+    for (let t = 0; t <= ticks; t++) {
+      const value = yMax * t / ticks, y = yAt(value);
+      svg.appendChild(mk('line', {
+        x1: padL, x2: W - padR, y1: y, y2: y,
+        stroke: 'currentColor', 'stroke-opacity': 0.12,
+        'stroke-dasharray': t === 0 ? '' : '3 4',
+      }));
+      const text = mk('text', {
+        x: padL - 8, y: y + 4, 'text-anchor': 'end',
+        'font-size': 10.5, fill: 'currentColor', 'fill-opacity': 0.62,
+      });
+      text.textContent = fmt(value);
+      svg.appendChild(text);
+    }
+    if (showXAxis) {
+      for (let k = 0; k < 5; k++) {
+        const i = Math.round(k * (N - 1) / 4);
+        const text = mk('text', {
+          x: xAt(i), y: H - 7,
+          'text-anchor': k === 0 ? 'start' : (k === 4 ? 'end' : 'middle'),
+          'font-size': 10.5, fill: 'currentColor', 'fill-opacity': 0.62,
+        });
+        text.textContent = state.dates[i].slice(5);
+        svg.appendChild(text);
+      }
+    }
+
+    const gaps = gapsFor();
+    if (gaps.length && N > 1) {
+      const stepX = plotW / (N - 1);
+      for (const [a, b] of gaps) {
+        const x1 = Math.max(padL, xAt(a) - stepX / 2);
+        const x2 = Math.min(W - padR, xAt(b) + stepX / 2);
+        svg.appendChild(mk('rect', {
+          x: x1, y: padT, width: Math.max(1.5, x2 - x1), height: plotH,
+          fill: 'currentColor', 'fill-opacity': 0.09,
+        }));
+      }
+    }
+
+    const cursorX = xAt(state.index);
+    svg.appendChild(mk('line', {
+      x1: cursorX, x2: cursorX, y1: padT, y2: padT + plotH,
+      stroke: 'var(--accent)', 'stroke-opacity': 0.55, 'stroke-width': 1,
+    }));
+    const hoverLine = mk('line', {
+      y1: padT, y2: padT + plotH, stroke: 'currentColor',
+      'stroke-opacity': 0.35, 'stroke-dasharray': '4 4',
+    });
+    hoverLine.style.display = 'none';
+    svg.appendChild(hoverLine);
+    const overlay = mk('rect', {
+      x: padL, y: padT, width: plotW, height: plotH,
+      fill: 'transparent', style: 'cursor:crosshair',
+    });
+    svg.appendChild(overlay);
+    const nearest = evt => {
+      const rect = svg.getBoundingClientRect();
+      const px = evt.clientX - rect.left;
+      return Math.round(Math.min(1, Math.max(0, (px - padL) / plotW)) * (N - 1));
+    };
+    overlay.addEventListener('mousemove', evt => {
+      const i = nearest(evt), x = xAt(i);
+      hoverLine.style.display = '';
+      hoverLine.setAttribute('x1', x);
+      hoverLine.setAttribute('x2', x);
+      const rect = svg.getBoundingClientRect();
+      tip.hidden = false;
+      tip.style.left = x + 'px';
+      tip.style.top = (evt.clientY - rect.top - 8) + 'px';
+      tip.innerHTML = '';
+      tip.appendChild(el('div', 'tip-date', state.dates[i]));
+      if (!present[i]) {
+        tip.appendChild(el('div', 'muted', t('chart.gap')));
+        return;
+      }
+      const yValue = (padT + plotH - (evt.clientY - rect.top)) / plotH * yMax;
+      const layer = layers.find(l => yValue >= l.lower[i] && yValue <= l.upper[i]) || layers[layers.length - 1];
+      const value = layer.values[i], pct = totals[i] ? value / totals[i] * 100 : 0;
+      tip.appendChild(el('div', null, `${distLabel(layer.label)}: ${fmt(value)} (${pct.toFixed(1)}%)`));
+      tip.appendChild(el('div', 'muted', `${t('dist.total')}: ${fmt(totals[i])}`));
+    });
+    overlay.addEventListener('mouseleave', () => { hoverLine.style.display = 'none'; tip.hidden = true; });
+    overlay.addEventListener('click', evt => gotoIndex(nearest(evt)));
+  }
+
+  function renderDistribution() {
+    const proto = state.proto, date = state.dates[state.index];
+    const days = state.distributions[proto], series = state.distSeries[proto];
+    const entry = days && days.get(date);
+    $('#dist-meta').textContent = entry ? t('dist.meta', {
+      date, as: fmtInt(entry.as_count), org: fmtInt(entry.org_count),
+    }) : (state.distErrors[proto] ? t('dist.failed', { msg: state.distErrors[proto] }) : date);
+    const charts = [
+      ['#stack-as-prefix', '#stack-tip-as-prefix', '#stack-legend-as-prefix', 'as_prefix', 'prefix', false],
+      ['#stack-as-space', '#stack-tip-as-space', '#stack-legend-as-space', 'as_space', 'space', true],
+      ['#stack-org-prefix', '#stack-tip-org-prefix', '#stack-legend-org-prefix', 'org_prefix', 'prefix', false],
+      ['#stack-org-space', '#stack-tip-org-space', '#stack-legend-org-space', 'org_space', 'space', true],
+    ];
+    for (const [svg, tip, legend, key, metric, showX] of charts) {
+      $(svg).innerHTML = '';
+      $(legend).innerHTML = '';
+      $(legend).dataset.key = '';
+      $(tip).hidden = true;
+      if (days && series && series[key]) {
+        drawStacked(svg, tip, legend, days, series[key], key, metric, showX);
+      }
+    }
+  }
+
   /* ---------- 播放 ---------- */
   function togglePlay() {
     state.playing = !state.playing;
@@ -969,6 +1265,8 @@
     renderCharts();
     renderTimeline();
     renderStats();
+    renderDistribution();
+    ensureDistribution(state.proto);
     loadPrefixes();
   }
 
@@ -1039,7 +1337,7 @@
     let rid = null;
     window.addEventListener('resize', () => {
       cancelAnimationFrame(rid);
-      rid = requestAnimationFrame(renderCharts);
+      rid = requestAnimationFrame(() => { renderCharts(); renderDistribution(); });
     });
   }
 

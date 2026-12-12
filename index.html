@@ -126,6 +126,50 @@
     <div class="pager" id="pager"></div>
   </section>
 
+  <section class="card distribution-card">
+    <div class="dist-head">
+      <div>
+        <h2 data-i18n="dist.title">FRP distribution by AS and organization</h2>
+        <p class="muted small" data-i18n="dist.note">Stacked daily totals with stable layers selected by whole-timeline volume. Each panel keeps the top 20; everything else is aggregated into Other.</p>
+      </div>
+      <span class="muted small" id="dist-meta"></span>
+    </div>
+    <div class="dist-grid">
+      <article class="dist-panel">
+        <h3 data-i18n="dist.as_prefix">AS · Prefix count</h3>
+        <div class="stack-box">
+          <svg id="stack-as-prefix" preserveAspectRatio="none"></svg>
+          <div class="chart-tip" id="stack-tip-as-prefix" hidden></div>
+        </div>
+        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-as-prefix"></div></details>
+      </article>
+      <article class="dist-panel">
+        <h3 data-i18n="dist.as_space">AS · Address space</h3>
+        <div class="stack-box">
+          <svg id="stack-as-space" preserveAspectRatio="none"></svg>
+          <div class="chart-tip" id="stack-tip-as-space" hidden></div>
+        </div>
+        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-as-space"></div></details>
+      </article>
+      <article class="dist-panel">
+        <h3 data-i18n="dist.org_prefix">Organization · Prefix count</h3>
+        <div class="stack-box">
+          <svg id="stack-org-prefix" preserveAspectRatio="none"></svg>
+          <div class="chart-tip" id="stack-tip-org-prefix" hidden></div>
+        </div>
+        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-org-prefix"></div></details>
+      </article>
+      <article class="dist-panel">
+        <h3 data-i18n="dist.org_space">Organization · Address space</h3>
+        <div class="stack-box">
+          <svg id="stack-org-space" preserveAspectRatio="none"></svg>
+          <div class="chart-tip" id="stack-tip-org-space" hidden></div>
+        </div>
+        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-org-space"></div></details>
+      </article>
+    </div>
+  </section>
+
   <section class="card cite-card">
     <h2 data-i18n="cite.title">Citation</h2>
     <p class="muted small" data-i18n="cite.intro">If you find these papers useful in your research, please cite them.</p>
@@ -192,6 +236,6 @@
   <p class="muted" data-i18n="foot.cadence">Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.</p>
 </footer>
 
-<script src="assets/app.js?v=20261211a"></script>
+<script src="assets/app.js?v=20261212b"></script>
 </body>
 </html>
