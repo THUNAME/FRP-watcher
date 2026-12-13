@@ -9,7 +9,7 @@
   cumulative_as = 截至当日累计出现过的 AS 数；unmatched = 匹配不到 AS 的前缀数；
 - 每次都全量重算（补扫历史日期时累计值才正确），约 1-3 分钟。
 - 另外按协议输出 distribution_<协议>.json：AS/组织 × 前缀数/地址空间四种
-  时间序列；按整个观测期总量选取固定 Top 20 个真实 AS/组织，Unmatched
+  时间序列；按整个观测期总量选取固定 Top 10 个真实 AS/组织，Unmatched
   独立占位，每日其余项合并为 Other。series.color_keys 让 AS 使用所属组织颜色。
   供页面绘制可缩放、可高亮的堆叠面积图，按需加载。
 - 输出 cloudflare_frp_latest.csv/.txt：最新日期所有 Cloudflare ASN 的 FRP 并集。
@@ -32,7 +32,7 @@ ORG_CSV = '/data/wct/IP_locate/as2org.csv'
 PROTO_DIRS = ('ICMPv6', 'TCP80', 'TCP443', 'UDP53')
 DATE_RE = re.compile(r'(\d{8})\.txt$')
 TOP_N = 8
-DIST_N = 20
+DIST_N = 10
 
 
 def load_asn_db():
@@ -89,7 +89,7 @@ SERIES_KEYS = ('as_prefix', 'as_space', 'org_prefix', 'org_space')
 
 
 def make_distribution(asns, spaces, unmatched, unmatched_space, total, orgs):
-    """保留当日完整计数，随后按全时间轴总量选定稳定的 Top20 层。"""
+    """保留当日完整计数，随后按全时间轴总量选定稳定的 Top10 层。"""
     as_p = Counter(asns)
     as_s = Counter(spaces)
     if unmatched:
@@ -110,7 +110,7 @@ def make_distribution(asns, spaces, unmatched, unmatched_space, total, orgs):
 
 
 def top_keys(values, key):
-    # Unmatched 是独立解释层，不占用“Top 20 个真实 AS/组织”的名额。
+    # Unmatched 是独立解释层，不占用“Top 10 个真实 AS/组织”的名额。
     special = 0 if key.startswith('as_') else '__UNMATCHED__'
     items = [(k, v) for k, v in values.items() if k != special]
     return [k for k, _ in sorted(items, key=lambda kv: (-kv[1], str(kv[0])))[:DIST_N]]
@@ -128,7 +128,7 @@ def series_label(key, value):
 
 
 def stack_values(values, keys, key, include_unmatched, stringify=False):
-    """Top20 → Unmatched → Other；值顺序与 labels/color_keys 完全对齐。"""
+    """Top10 → Unmatched → Other；值顺序与 labels/color_keys 完全对齐。"""
     selected = [values.get(k, 0) for k in keys]
     special = 0 if key.startswith('as_') else '__UNMATCHED__'
     # 是否保留这一层由全时间轴决定；当日为 0 也必须占位，否则数组会错位。

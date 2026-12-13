@@ -119,15 +119,15 @@
       'topas.unmatched': '另有 {n} 个前缀未匹配到 AS',
       'topas.unmatched_short': '{n} 个前缀未匹配 AS',
       'dist.title': 'FRP 的 AS 与组织分布',
-      'dist.note': '按整个观测期总量选取固定 Top 20，逐日堆叠至当日全量高度；Unmatched 独立表示 BGP 未匹配，其余合并为 Other。',
+      'dist.note': '按整个观测期总量选取固定 Top 10，逐日堆叠至当日全量高度；Unmatched 独立表示 BGP 未匹配，其余合并为 Other。',
       'dist.all': '全部日期',
       'dist.start': '开始',
       'dist.end': '结束',
-      'dist.range': '{from} ~ {to} · {days} 天',
+      'dist.range': '{days} 天',
       'dist.interaction': '在图上拖动可框选时间区间，双击恢复全部；点击图例可高亮对应图层。Unmatched 表示 BGP 最长前缀匹配未找到 AS。',
       'dist.legend_hint': '点击图层高亮，再次点击恢复',
       'dist.unmatched_hint': '该前缀通过 BGP 最长前缀匹配找不到 AS；不是 Other。',
-      'dist.layers': '图层（Top 20 + Other）',
+      'dist.layers': '图层（Top 10 + Unmatched + Other）',
       'dist.total': '当日全量',
       'dist.as_prefix': 'AS · 前缀数量',
       'dist.as_space': 'AS · 地址空间',
@@ -218,15 +218,15 @@
       'topas.unmatched': '{n} prefixes without an AS match',
       'topas.unmatched_short': '{n} prefixes unmatched',
       'dist.title': 'FRP distribution by AS and organization',
-      'dist.note': 'Stable top-20 layers selected by whole-timeline volume are stacked to daily totals. Unmatched is shown separately from Other; address space is the sum of prefix sizes.',
+      'dist.note': 'Stable top-10 layers selected by whole-timeline volume are stacked to daily totals. Unmatched is shown separately from Other; address space is the sum of prefix sizes.',
       'dist.all': 'Full range',
       'dist.start': 'Start',
       'dist.end': 'End',
-      'dist.range': '{from} ~ {to} · {days} days',
+      'dist.range': '{days} days',
       'dist.interaction': 'Drag on a chart to zoom into a time range; double-click to reset. Click a legend layer to spotlight it. Unmatched means no AS was found by BGP longest-prefix matching.',
       'dist.legend_hint': 'Click to spotlight; click again to restore',
       'dist.unmatched_hint': 'No AS was found for this prefix by BGP longest-prefix matching; this is not Other.',
-      'dist.layers': 'Layers (Top 20 + Other)',
+      'dist.layers': 'Layers (Top 10 + Unmatched + Other)',
       'dist.total': 'Daily total',
       'dist.as_prefix': 'AS · Prefix count',
       'dist.as_space': 'AS · Address space',
@@ -1016,18 +1016,18 @@
   }
 
   function stackColor(colorKey, label, emphasis = false) {
-    if (label === '__OTHER__') return emphasis ? '#7c8794' : '#a3adb8';
-    if (label === '__UNMATCHED__') return emphasis ? '#3f4a56' : '#65717e';
-    // 同一组织固定映射到低饱和蓝-青-紫；仅选中时增强，避免彩虹色噪声。
+    if (label === '__OTHER__') return emphasis ? '#7b858f' : '#a5adb6';
+    if (label === '__UNMATCHED__') return emphasis ? '#3f4a56' : '#66717d';
+    // 莫兰迪式多色相：保留可区分色相，但把饱和度压到 22~31%。
     let hash = 2166136261;
     for (let i = 0; i < colorKey.length; i++) {
       hash = Math.imul(hash ^ colorKey.charCodeAt(i), 16777619) >>> 0;
     }
-    const hue = 190 + hash % 105;
-    const sat = emphasis ? 66 : 31 + (hash >>> 9) % 12;
+    const hue = hash % 360;
+    const sat = emphasis ? 52 + (hash >>> 9) % 9 : 22 + (hash >>> 9) % 10;
     const dark = document.documentElement.getAttribute('data-theme') === 'dark';
-    const light = emphasis ? (dark ? 65 : 43) :
-      (dark ? 57 : 47) + (hash >>> 15) % 9;
+    const light = emphasis ? (dark ? 64 : 44) :
+      (dark ? 60 : 54) + (hash >>> 15) % 8;
     return `hsl(${hue}, ${sat}%, ${light}%)`;
   }
 
@@ -1114,7 +1114,7 @@
     };
     const segs = segments();
 
-    // Other 在最底层，其余 Top20 依次堆叠；每一段在断联处独立闭合。
+    // Other 在最底层，其余 Top10 依次堆叠；每一段在断联处独立闭合。
     for (const layer of layers) {
       for (const seg of segs) {
         if (seg.length === 1) {
@@ -1328,10 +1328,15 @@
     end.min = String(Math.min(1, last));
     start.value = String(state.viewStart);
     end.value = String(state.viewEnd);
+    $('#dist-start-date').textContent = state.dates[state.viewStart];
+    $('#dist-end-date').textContent = state.dates[state.viewEnd];
     $('#dist-zoom-label').textContent = t('dist.range', {
-      from: state.dates[state.viewStart], to: state.dates[state.viewEnd],
       days: state.viewEnd - state.viewStart + 1,
     });
+    const track = $('#dist-zoom-track');
+    const denom = Math.max(1, last);
+    track.style.setProperty('--range-start', (state.viewStart / denom * 100) + '%');
+    track.style.setProperty('--range-end', (state.viewEnd / denom * 100) + '%');
   }
 
   function renderDistribution() {

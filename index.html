@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRP-watcher · Long-term IPv6 Fully Responsive Prefix Monitoring</title>
 <meta name="description" content="Interactive timeline explorer for long-term IPv6 Fully Responsive Prefix measurements">
-<link rel="stylesheet" href="assets/style.css?v=20261213a">
+<link rel="stylesheet" href="assets/style.css?v=20261213b">
 </head>
 <body>
 
@@ -130,15 +130,23 @@
     <div class="dist-head">
       <div>
         <h2 data-i18n="dist.title">FRP distribution by AS and organization</h2>
-        <p class="muted small" data-i18n="dist.note">Stacked daily totals with stable layers selected by whole-timeline volume. Each panel keeps the top 20; everything else is aggregated into Other.</p>
+        <p class="muted small" data-i18n="dist.note">Stable top-10 layers selected by whole-timeline volume are stacked to daily totals. Unmatched is shown separately from Other; address space is the sum of prefix sizes.</p>
       </div>
       <span class="muted small" id="dist-meta"></span>
     </div>
     <div class="dist-zoom">
-      <button id="dist-zoom-reset" class="ghost" data-i18n="dist.all">Full range</button>
-      <label><span data-i18n="dist.start">Start</span><input id="dist-zoom-start" type="range" min="0" max="0" value="0" step="1"></label>
-      <label><span data-i18n="dist.end">End</span><input id="dist-zoom-end" type="range" min="0" max="0" value="0" step="1"></label>
-      <span id="dist-zoom-label" class="muted small"></span>
+      <div class="dist-zoom-head">
+        <button id="dist-zoom-reset" class="ghost" data-i18n="dist.all">Full range</button>
+        <div class="zoom-readout">
+          <strong id="dist-start-date"></strong>
+          <span id="dist-zoom-label" class="muted small"></span>
+          <strong id="dist-end-date"></strong>
+        </div>
+      </div>
+      <div class="dual-range" id="dist-zoom-track">
+        <input id="dist-zoom-start" type="range" min="0" max="0" value="0" step="1" data-i18n-aria="dist.start" aria-label="Start">
+        <input id="dist-zoom-end" type="range" min="0" max="0" value="0" step="1" data-i18n-aria="dist.end" aria-label="End">
+      </div>
     </div>
     <p class="muted small dist-interaction" data-i18n="dist.interaction">Drag on a chart to zoom into a time range; double-click to reset. Click a legend layer to spotlight it. Unmatched means no AS was found by BGP longest-prefix matching.</p>
     <div class="dist-grid">
@@ -243,6 +251,6 @@
   <p class="muted" data-i18n="foot.cadence">Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.</p>
 </footer>
 
-<script src="assets/app.js?v=20261213a"></script>
+<script src="assets/app.js?v=20261213b"></script>
 </body>
 </html>
