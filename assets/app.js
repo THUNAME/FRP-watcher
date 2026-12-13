@@ -1015,17 +1015,19 @@
     return label;
   }
 
-  function stackColor(colorKey, label) {
-    if (label === '__OTHER__') return '#9aa3ad';
-    if (label === '__UNMATCHED__') return '#4b5563';
-    // 颜色由组织名哈希决定：同一组织在 AS/组织、数量/地址空间图中始终一致。
+  function stackColor(colorKey, label, emphasis = false) {
+    if (label === '__OTHER__') return emphasis ? '#7c8794' : '#a3adb8';
+    if (label === '__UNMATCHED__') return emphasis ? '#3f4a56' : '#65717e';
+    // 同一组织固定映射到低饱和蓝-青-紫；仅选中时增强，避免彩虹色噪声。
     let hash = 2166136261;
     for (let i = 0; i < colorKey.length; i++) {
       hash = Math.imul(hash ^ colorKey.charCodeAt(i), 16777619) >>> 0;
     }
-    const hue = hash % 360;
-    const sat = 56 + (hash >>> 9) % 20;
-    const light = 40 + (hash >>> 15) % 14;
+    const hue = 190 + hash % 105;
+    const sat = emphasis ? 66 : 31 + (hash >>> 9) % 12;
+    const dark = document.documentElement.getAttribute('data-theme') === 'dark';
+    const light = emphasis ? (dark ? 65 : 43) :
+      (dark ? 57 : 47) + (hash >>> 15) % 9;
     return `hsl(${hue}, ${sat}%, ${light}%)`;
   }
 
@@ -1046,7 +1048,8 @@
       ...Array.from({ length: labels.length - 1 }, (_, i) => i)] : [];
     const layers = order.map(source => ({
       source, label: labels[source],
-      color: stackColor(colorKeys[source] || labels[source], labels[source]),
+      color: stackColor(colorKeys[source] || labels[source], labels[source], spotlight === labels[source]),
+      active: spotlight === labels[source],
       dimmed: Boolean(spotlight && spotlight !== labels[source]),
       lower: Array(N).fill(0), upper: Array(N).fill(0), values: Array(N).fill(0),
     }));
@@ -1081,7 +1084,7 @@
         renderDistribution();
       };
       const sw = el('span', 'layer-swatch');
-      sw.style.background = stackColor(colorKeys[i] || label, label);
+      sw.style.background = stackColor(colorKeys[i] || label, label, active);
       item.appendChild(sw);
       item.appendChild(el('span', 'layer-name', distLabel(label)));
       legend.appendChild(item);
@@ -1120,7 +1123,7 @@
             svg.appendChild(mk('rect', {
               x: xAt(i) - 0.75, y: yAt(layer.upper[i]), width: 1.5,
               height: Math.max(0.5, yAt(layer.lower[i]) - yAt(layer.upper[i])),
-              fill: layer.color, 'fill-opacity': layer.dimmed ? 0.08 : 0.88,
+              fill: layer.color, 'fill-opacity': layer.dimmed ? 0.07 : (layer.active ? 0.96 : 0.84),
             }));
           }
           continue;
@@ -1133,8 +1136,8 @@
         }
         d += 'Z';
         svg.appendChild(mk('path', {
-          d, fill: layer.color, 'fill-opacity': layer.dimmed ? 0.08 : 0.88,
-          stroke: 'var(--card)', 'stroke-width': 0.18, 'stroke-linejoin': 'round',
+          d, fill: layer.color, 'fill-opacity': layer.dimmed ? 0.07 : (layer.active ? 0.96 : 0.84),
+          stroke: layer.active ? 'var(--fg)' : 'none', 'stroke-width': 0.45, 'stroke-linejoin': 'round',
         }));
       }
     }
@@ -1144,7 +1147,7 @@
       let d = '';
       seg.forEach((i, k) => { d += `${k ? 'L' : 'M'}${xAt(i)},${yAt(totals[i])}`; });
       svg.appendChild(mk('path', {
-        d, fill: 'none', stroke: 'var(--fg)', 'stroke-opacity': 0.38, 'stroke-width': 0.8,
+        d, fill: 'none', stroke: 'var(--fg)', 'stroke-opacity': 0.24, 'stroke-width': 0.8,
       }));
     }
 
@@ -1203,7 +1206,7 @@
         const x2 = Math.min(W - padR, xAt(b) + stepX / 2);
         svg.appendChild(mk('rect', {
           x: x1, y: padT, width: Math.max(1.5, x2 - x1), height: plotH,
-          fill: 'currentColor', 'fill-opacity': 0.09,
+          fill: 'currentColor', 'fill-opacity': 0.055,
         }));
       }
     }
@@ -1256,7 +1259,12 @@
       const yValue = (padT + plotH - (evt.clientY - rect.top)) / plotH * yMax;
       const layer = layers.find(l => yValue >= l.lower[i] && yValue <= l.upper[i]) || layers[layers.length - 1];
       const value = layer.values[i], pct = totals[i] ? value / totals[i] * 100 : 0;
-      tip.appendChild(el('div', null, `${distLabel(layer.label)}: ${fmt(value)} (${pct.toFixed(1)}%)`));
+      const layerLine = el('div', 'tip-layer');
+      const swatch = el('span', 'tip-swatch');
+      swatch.style.background = layer.color;
+      layerLine.appendChild(swatch);
+      layerLine.appendChild(el('span', null, `${distLabel(layer.label)}: ${fmt(value)} (${pct.toFixed(1)}%)`));
+      tip.appendChild(layerLine);
       tip.appendChild(el('div', 'muted', `${t('dist.total')}: ${fmt(totals[i])}`));
     };
     const updateSelection = (a, b) => {
@@ -1409,6 +1417,7 @@
       if (cur === 'dark') document.documentElement.setAttribute('data-theme', 'dark');
       else document.documentElement.removeAttribute('data-theme');
       localStorage.setItem('frp-theme', cur);
+      if (state.dates.length) renderDistribution();
     };
   }
 
