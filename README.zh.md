@@ -20,7 +20,7 @@
 
 如果您在研究中用到这些论文，请引用。
 
-1. C. Wei, Y. Liu, L. He, D. Cheng, J. Zhou. **Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes.** ICNP 2025, Seoul, South Korea, September 22-25, 2025.
+1. C. Wei, Y. Liu, L. He, D. Cheng, J. Zhou. **Gungnir: Autoregressive Model for Unified Generation of IPv6 Fully Responsive Prefixes.** ICNP 2025, Seoul, South Korea, September 22-25, 2025. [doi:10.1109/ICNP65844.2025.11192425](https://doi.org/10.1109/ICNP65844.2025.11192425)
 2. D. Cheng, L. He, C. Wei, Q. Yin, B. Jin, Z. Wang, X. Pan, S. Zhou, Y. Liu, S. Zhang, F. Tan, W. Liu. **Luori: Active Probing and Evaluation of Internet-Wide IPv6 Fully Responsive Prefixes.** ICNP 2024, pp. 1-12. [doi:10.1109/ICNP61940.2024.10858548](https://doi.org/10.1109/ICNP61940.2024.10858548)
 3. L. He, C. Wei, D. Cheng, Q. Yin, B. Jin, Z. Wang, X. Pan, S. Zhou, Y. Liu, S. Zhang, F. Tan, W. Liu. **Do Not Fall Into the Trap: Efficiently Discovering IPv6 Fully Responsive Prefixes in the Wild.** IEEE Transactions on Networking, vol. 34, pp. 6364-6379, 2026. [doi:10.1109/TON.2026.3715537](https://doi.org/10.1109/TON.2026.3715537)
 
@@ -34,7 +34,7 @@
   booktitle = {Proceedings of the 33rd IEEE International Conference on Network Protocols (ICNP 2025)},
   year = {2025},
   pages = {},
-  doi = {},
+  doi = {10.1109/ICNP65844.2025.11192425},
   address = {Seoul, South Korea},
   date = {September 22-25},
 }
@@ -131,7 +131,7 @@ FRP-watcher/
   booktitle = {Proceedings of the 33rd IEEE International Conference on Network Protocols (ICNP 2025)},
   year = {2025},
   pages = {},
-  doi = {},
+  doi = {10.1109/ICNP65844.2025.11192425},
   address = {Seoul, South Korea},
   date = {September 22-25},
 }
