@@ -231,15 +231,21 @@ button:disabled { opacity: .45; cursor: default; }
 .dist-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .dist-head h2 { font-size: 15px; margin: 0; }
 .dist-head p { margin: 4px 0 0; }
+.dist-zoom { display: grid; grid-template-columns: auto minmax(150px, 1fr) minmax(150px, 1fr) auto; align-items: end; gap: 10px; margin-top: 14px; }
+.dist-zoom label { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; color: var(--muted); font-size: 11px; }
+.dist-zoom input { width: 100%; accent-color: var(--accent); }
+.dist-interaction { margin: 8px 0 0; }
 .dist-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; margin-top: 16px; }
 .dist-panel { min-width: 0; }
 .dist-panel h3 { font-size: 13px; margin: 0 0 8px; color: var(--fg); }
 .stack-box { position: relative; }
 .stack-box svg { width: 100%; height: 220px; display: block; overflow: visible; }
-.stack-legend { margin-top: 4px; font-size: 11px; color: var(--muted); }
-.stack-legend summary { cursor: pointer; }
-.stack-legend > div { display: flex; flex-wrap: wrap; gap: 5px 10px; margin-top: 8px; }
-.stack-legend .layer { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; }
+.stack-legend { margin-top: 6px; max-height: 76px; overflow: auto; font-size: 11px; color: var(--muted); }
+.stack-legend > div { display: flex; flex-wrap: wrap; gap: 5px 8px; margin-top: 4px; }
+.stack-legend .layer { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; cursor: pointer; padding: 1px 4px; border: 1px solid transparent; border-radius: 4px; }
+.stack-legend .layer:hover { background: var(--accent-soft); }
+.stack-legend .layer.active { border-color: var(--accent); background: var(--accent-soft); color: var(--fg); }
+.stack-legend .layer.dimmed { opacity: .38; }
 .stack-legend .layer-swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
 .stack-legend .layer-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dist-empty { padding: 22px 0; color: var(--muted); font-size: 12px; }
@@ -275,6 +281,7 @@ button:disabled { opacity: .45; cursor: default; }
 
 @media (max-width: 800px) {
   .dist-grid { grid-template-columns: 1fr; }
+  .dist-zoom { grid-template-columns: 1fr; align-items: stretch; }
 }
 
 @media (max-width: 640px) {

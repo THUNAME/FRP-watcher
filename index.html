@@ -134,6 +134,13 @@
       </div>
       <span class="muted small" id="dist-meta"></span>
     </div>
+    <div class="dist-zoom">
+      <button id="dist-zoom-reset" class="ghost" data-i18n="dist.all">Full range</button>
+      <label><span data-i18n="dist.start">Start</span><input id="dist-zoom-start" type="range" min="0" max="0" value="0" step="1"></label>
+      <label><span data-i18n="dist.end">End</span><input id="dist-zoom-end" type="range" min="0" max="0" value="0" step="1"></label>
+      <span id="dist-zoom-label" class="muted small"></span>
+    </div>
+    <p class="muted small dist-interaction" data-i18n="dist.interaction">Drag on a chart to zoom into a time range; double-click to reset. Click a legend layer to spotlight it. Unmatched means no AS was found by BGP longest-prefix matching.</p>
     <div class="dist-grid">
       <article class="dist-panel">
         <h3 data-i18n="dist.as_prefix">AS · Prefix count</h3>
@@ -141,7 +148,7 @@
           <svg id="stack-as-prefix" preserveAspectRatio="none"></svg>
           <div class="chart-tip" id="stack-tip-as-prefix" hidden></div>
         </div>
-        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-as-prefix"></div></details>
+        <div class="stack-legend" data-i18n-title="dist.legend_hint" title="Click a layer to spotlight it"><div id="stack-legend-as-prefix"></div></div>
       </article>
       <article class="dist-panel">
         <h3 data-i18n="dist.as_space">AS · Address space</h3>
@@ -149,7 +156,7 @@
           <svg id="stack-as-space" preserveAspectRatio="none"></svg>
           <div class="chart-tip" id="stack-tip-as-space" hidden></div>
         </div>
-        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-as-space"></div></details>
+        <div class="stack-legend" data-i18n-title="dist.legend_hint" title="Click a layer to spotlight it"><div id="stack-legend-as-space"></div></div>
       </article>
       <article class="dist-panel">
         <h3 data-i18n="dist.org_prefix">Organization · Prefix count</h3>
@@ -157,7 +164,7 @@
           <svg id="stack-org-prefix" preserveAspectRatio="none"></svg>
           <div class="chart-tip" id="stack-tip-org-prefix" hidden></div>
         </div>
-        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-org-prefix"></div></details>
+        <div class="stack-legend" data-i18n-title="dist.legend_hint" title="Click a layer to spotlight it"><div id="stack-legend-org-prefix"></div></div>
       </article>
       <article class="dist-panel">
         <h3 data-i18n="dist.org_space">Organization · Address space</h3>
@@ -165,7 +172,7 @@
           <svg id="stack-org-space" preserveAspectRatio="none"></svg>
           <div class="chart-tip" id="stack-tip-org-space" hidden></div>
         </div>
-        <details class="stack-legend"><summary data-i18n="dist.layers">Layers</summary><div id="stack-legend-org-space"></div></details>
+        <div class="stack-legend" data-i18n-title="dist.legend_hint" title="Click a layer to spotlight it"><div id="stack-legend-org-space"></div></div>
       </article>
     </div>
   </section>
@@ -236,6 +243,6 @@
   <p class="muted" data-i18n="foot.cadence">Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.</p>
 </footer>
 
-<script src="assets/app.js?v=20261212b"></script>
+<script src="assets/app.js?v=20261212c"></script>
 </body>
 </html>

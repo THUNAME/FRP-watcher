@@ -33,6 +33,9 @@
     distSeries: {},    // { proto: { key: { labels } } }
     distPromises: {},
     distErrors: {},
+    viewStart: 0,
+    viewEnd: 0,        // 分布图当前可见日期区间（含端点）
+    spotlights: {},    // { seriesKey: 要高亮的原始 label }
     index: 0,           // 当前日期在 dates 中的下标
     prefixCache: new Map(),
     prefixRows: [],
@@ -116,7 +119,14 @@
       'topas.unmatched': '另有 {n} 个前缀未匹配到 AS',
       'topas.unmatched_short': '{n} 个前缀未匹配 AS',
       'dist.title': 'FRP 的 AS 与组织分布',
-      'dist.note': '按整个观测期总量选取固定的 Top 20 层，逐日堆叠至当日全量高度；其余合并为 Other，地址空间按前缀长度求和。',
+      'dist.note': '按整个观测期总量选取固定 Top 20，逐日堆叠至当日全量高度；Unmatched 独立表示 BGP 未匹配，其余合并为 Other。',
+      'dist.all': '全部日期',
+      'dist.start': '开始',
+      'dist.end': '结束',
+      'dist.range': '{from} ~ {to} · {days} 天',
+      'dist.interaction': '在图上拖动可框选时间区间，双击恢复全部；点击图例可高亮对应图层。Unmatched 表示 BGP 最长前缀匹配未找到 AS。',
+      'dist.legend_hint': '点击图层高亮，再次点击恢复',
+      'dist.unmatched_hint': '该前缀通过 BGP 最长前缀匹配找不到 AS；不是 Other。',
       'dist.layers': '图层（Top 20 + Other）',
       'dist.total': '当日全量',
       'dist.as_prefix': 'AS · 前缀数量',
@@ -124,7 +134,7 @@
       'dist.org_prefix': '组织 · 前缀数量',
       'dist.org_space': '组织 · 地址空间',
       'dist.other': 'Other（其余合并）',
-      'dist.unmatched': '未匹配 AS',
+      'dist.unmatched': 'BGP 未匹配',
       'dist.loading': '分布数据加载中…',
       'dist.empty': '该日无分布数据',
       'dist.failed': '分布数据加载失败（{msg}）',
@@ -208,7 +218,14 @@
       'topas.unmatched': '{n} prefixes without an AS match',
       'topas.unmatched_short': '{n} prefixes unmatched',
       'dist.title': 'FRP distribution by AS and organization',
-      'dist.note': 'Stable top-20 layers selected by whole-timeline volume are stacked to each day\'s full total; everything else is aggregated into Other. Address space is the sum of prefix sizes.',
+      'dist.note': 'Stable top-20 layers selected by whole-timeline volume are stacked to daily totals. Unmatched is shown separately from Other; address space is the sum of prefix sizes.',
+      'dist.all': 'Full range',
+      'dist.start': 'Start',
+      'dist.end': 'End',
+      'dist.range': '{from} ~ {to} · {days} days',
+      'dist.interaction': 'Drag on a chart to zoom into a time range; double-click to reset. Click a legend layer to spotlight it. Unmatched means no AS was found by BGP longest-prefix matching.',
+      'dist.legend_hint': 'Click to spotlight; click again to restore',
+      'dist.unmatched_hint': 'No AS was found for this prefix by BGP longest-prefix matching; this is not Other.',
       'dist.layers': 'Layers (Top 20 + Other)',
       'dist.total': 'Daily total',
       'dist.as_prefix': 'AS · Prefix count',
@@ -216,7 +233,7 @@
       'dist.org_prefix': 'Organization · Prefix count',
       'dist.org_space': 'Organization · Address space',
       'dist.other': 'Other (all remaining)',
-      'dist.unmatched': 'Unmatched AS',
+      'dist.unmatched': 'BGP unmatched',
       'dist.loading': 'Loading distribution…',
       'dist.empty': 'No distribution data for this day',
       'dist.failed': 'Failed to load distribution ({msg})',
@@ -355,6 +372,8 @@
     }
     state.dates = axis.length ? axis : known;
     state.index = state.dates.length - 1;
+    state.viewStart = 0;
+    state.viewEnd = state.dates.length - 1;
   }
 
   /* 分布文件按协议拆分，只有切换到该协议时才加载。 */
@@ -420,6 +439,7 @@
       b.appendChild(document.createTextNode(p.label));
       b.onclick = () => {
         state.proto = p.key;
+        state.spotlights = {};
         renderAll();
         syncHash();
       };
@@ -788,6 +808,13 @@
   function gotoIndex(i, { reloadPrefixes = true } = {}) {
     const clamped = Math.min(state.dates.length - 1, Math.max(0, i));
     state.index = clamped;
+    // 主时间轴移到缩放窗口之外时，平移分布图窗口而不是丢掉当前游标。
+    if (state.viewEnd > 0 && (clamped < state.viewStart || clamped > state.viewEnd)) {
+      const span = state.viewEnd - state.viewStart;
+      state.viewStart = Math.max(0, Math.min(state.dates.length - 1 - span,
+        clamped - Math.floor(span / 2)));
+      state.viewEnd = state.viewStart + span;
+    }
     syncHash();
     renderCharts();
     renderTimeline();
@@ -982,23 +1009,24 @@
   }
 
   /* ---------- AS / 组织堆叠面积图 ---------- */
-  const STACK_COLORS = [
-    '#4e79a7', '#f28e2b', '#e15759', '#76b7b2', '#59a14f',
-    '#edc948', '#b07aa1', '#ff9da7', '#9c755f', '#2f6feb',
-    '#2f9e8f', '#7c5cd6', '#d9a41c', '#5b8ff9', '#61b8a5',
-    '#f6bd16', '#7262fd', '#78b3f8', '#c2147e', '#8a9a5b',
-  ];
-
   function distLabel(label) {
     if (label === '__OTHER__') return t('dist.other');
     if (label === '__UNMATCHED__') return t('dist.unmatched');
     return label;
   }
 
-  function stackColor(label, index) {
+  function stackColor(colorKey, label) {
     if (label === '__OTHER__') return '#9aa3ad';
     if (label === '__UNMATCHED__') return '#4b5563';
-    return STACK_COLORS[index % STACK_COLORS.length];
+    // 颜色由组织名哈希决定：同一组织在 AS/组织、数量/地址空间图中始终一致。
+    let hash = 2166136261;
+    for (let i = 0; i < colorKey.length; i++) {
+      hash = Math.imul(hash ^ colorKey.charCodeAt(i), 16777619) >>> 0;
+    }
+    const hue = hash % 360;
+    const sat = 56 + (hash >>> 9) % 20;
+    const light = 40 + (hash >>> 15) % 14;
+    return `hsl(${hue}, ${sat}%, ${light}%)`;
   }
 
   function drawStacked(svgSel, tipSel, legendSel, days, series, key, metric, showXAxis) {
@@ -1008,17 +1036,24 @@
     svg.innerHTML = '';
     tip.hidden = true;
     const labels = series.labels || [];
+    const colorKeys = series.color_keys || labels;
     const N = state.dates.length;
+    const start = state.viewStart, end = state.viewEnd;
+    const span = end - start + 1;
+    const spotlight = state.spotlights[key];
     const valid = state.valid[state.proto] || new Set();
     const order = labels.length ? [labels.length - 1,
       ...Array.from({ length: labels.length - 1 }, (_, i) => i)] : [];
     const layers = order.map(source => ({
-      source, label: labels[source], color: stackColor(labels[source], source),
+      source, label: labels[source],
+      color: stackColor(colorKeys[source] || labels[source], labels[source]),
+      dimmed: Boolean(spotlight && spotlight !== labels[source]),
       lower: Array(N).fill(0), upper: Array(N).fill(0), values: Array(N).fill(0),
     }));
     const totals = Array(N).fill(0), present = Array(N).fill(false);
     let maxTotal = 0;
-    state.dates.forEach((date, i) => {
+    state.dates.slice(start, end + 1).forEach((date, offset) => {
+      const i = start + offset;
       const entry = days.get(date);
       if (!entry || (valid.size && !valid.has(date)) || !entry[key]) return;
       present[i] = true;
@@ -1034,26 +1069,29 @@
       if (base > maxTotal) maxTotal = base;
     });
 
-    const legendKey = `${state.proto}:${state.lang}`;
-    if (legend.dataset.key !== legendKey) {
-      legend.dataset.key = legendKey;
-      legend.innerHTML = '';
-      labels.forEach((label, i) => {
-        const item = el('span', 'layer');
-        item.title = distLabel(label);
-        const sw = el('span', 'layer-swatch');
-        sw.style.background = stackColor(label, i);
-        item.appendChild(sw);
-        item.appendChild(el('span', 'layer-name', distLabel(label)));
-        legend.appendChild(item);
-      });
-    }
+    legend.innerHTML = '';
+    labels.forEach((label, i) => {
+      const active = spotlight === label;
+      const item = el('span', 'layer' + (active ? ' active' : (spotlight ? ' dimmed' : '')));
+      item.title = (label === '__UNMATCHED__' ? t('dist.unmatched_hint') : distLabel(label))
+        + '\n' + t('dist.legend_hint');
+      item.onclick = () => {
+        if (state.spotlights[key] === label) delete state.spotlights[key];
+        else state.spotlights[key] = label;
+        renderDistribution();
+      };
+      const sw = el('span', 'layer-swatch');
+      sw.style.background = stackColor(colorKeys[i] || label, label);
+      item.appendChild(sw);
+      item.appendChild(el('span', 'layer-name', distLabel(label)));
+      legend.appendChild(item);
+    });
     if (!maxTotal || !layers.length) return;
 
     const padL = 64, padR = 14, padT = 12, padB = showXAxis ? 26 : 10;
     const plotW = W - padL - padR, plotH = H - padT - padB;
     const yMax = maxTotal * 1.08;
-    const xAt = i => padL + (N <= 1 ? plotW / 2 : i / (N - 1) * plotW);
+    const xAt = i => padL + (span <= 1 ? plotW / 2 : (i - start) / (span - 1) * plotW);
     const yAt = v => padT + plotH - v / yMax * plotH;
     const NS = 'http://www.w3.org/2000/svg';
     const mk = (tag, attrs) => {
@@ -1065,8 +1103,8 @@
     const segments = () => {
       const result = [];
       let current = [];
-      for (let i = 0; i <= N; i++) {
-        if (i < N && present[i]) current.push(i);
+      for (let i = start; i <= end + 1; i++) {
+        if (i <= end && present[i]) current.push(i);
         else if (current.length) { result.push(current); current = []; }
       }
       return result;
@@ -1082,7 +1120,7 @@
             svg.appendChild(mk('rect', {
               x: xAt(i) - 0.75, y: yAt(layer.upper[i]), width: 1.5,
               height: Math.max(0.5, yAt(layer.lower[i]) - yAt(layer.upper[i])),
-              fill: layer.color, 'fill-opacity': 0.84,
+              fill: layer.color, 'fill-opacity': layer.dimmed ? 0.08 : 0.88,
             }));
           }
           continue;
@@ -1095,7 +1133,7 @@
         }
         d += 'Z';
         svg.appendChild(mk('path', {
-          d, fill: layer.color, 'fill-opacity': 0.84,
+          d, fill: layer.color, 'fill-opacity': layer.dimmed ? 0.08 : 0.88,
           stroke: 'var(--card)', 'stroke-width': 0.18, 'stroke-linejoin': 'round',
         }));
       }
@@ -1118,6 +1156,10 @@
         stroke: 'currentColor', 'stroke-opacity': 0.12,
         'stroke-dasharray': t === 0 ? '' : '3 4',
       }));
+      svg.appendChild(mk('line', {
+        x1: padL - 4, x2: padL, y1: y, y2: y,
+        stroke: 'currentColor', 'stroke-opacity': 0.42,
+      }));
       const text = mk('text', {
         x: padL - 8, y: y + 4, 'text-anchor': 'end',
         'font-size': 10.5, fill: 'currentColor', 'fill-opacity': 0.62,
@@ -1125,9 +1167,22 @@
       text.textContent = fmt(value);
       svg.appendChild(text);
     }
+    // 明确的 X/Y 坐标轴；缩放后刻度随当前日期窗口重新计算。
+    svg.appendChild(mk('line', {
+      x1: padL, x2: padL, y1: padT, y2: padT + plotH,
+      stroke: 'currentColor', 'stroke-opacity': 0.42,
+    }));
+    svg.appendChild(mk('line', {
+      x1: padL, x2: W - padR, y1: padT + plotH, y2: padT + plotH,
+      stroke: 'currentColor', 'stroke-opacity': 0.42,
+    }));
     if (showXAxis) {
       for (let k = 0; k < 5; k++) {
-        const i = Math.round(k * (N - 1) / 4);
+        const i = start + Math.round(k * (span - 1) / 4);
+        svg.appendChild(mk('line', {
+          x1: xAt(i), x2: xAt(i), y1: padT + plotH, y2: padT + plotH + 4,
+          stroke: 'currentColor', 'stroke-opacity': 0.42,
+        }));
         const text = mk('text', {
           x: xAt(i), y: H - 7,
           'text-anchor': k === 0 ? 'start' : (k === 4 ? 'end' : 'middle'),
@@ -1139,9 +1194,11 @@
     }
 
     const gaps = gapsFor();
-    if (gaps.length && N > 1) {
-      const stepX = plotW / (N - 1);
-      for (const [a, b] of gaps) {
+    if (gaps.length && span > 1) {
+      const stepX = plotW / (span - 1);
+      for (const [ga, gb] of gaps) {
+        const a = Math.max(start, ga), b = Math.min(end, gb);
+        if (a > b) continue;
         const x1 = Math.max(padL, xAt(a) - stepX / 2);
         const x2 = Math.min(W - padR, xAt(b) + stepX / 2);
         svg.appendChild(mk('rect', {
@@ -1151,11 +1208,13 @@
       }
     }
 
-    const cursorX = xAt(state.index);
-    svg.appendChild(mk('line', {
-      x1: cursorX, x2: cursorX, y1: padT, y2: padT + plotH,
-      stroke: 'var(--accent)', 'stroke-opacity': 0.55, 'stroke-width': 1,
-    }));
+    if (state.index >= start && state.index <= end) {
+      const cursorX = xAt(state.index);
+      svg.appendChild(mk('line', {
+        x1: cursorX, x2: cursorX, y1: padT, y2: padT + plotH,
+        stroke: 'var(--accent)', 'stroke-opacity': 0.55, 'stroke-width': 1,
+      }));
+    }
     const hoverLine = mk('line', {
       y1: padT, y2: padT + plotH, stroke: 'currentColor',
       'stroke-opacity': 0.35, 'stroke-dasharray': '4 4',
@@ -1164,16 +1223,23 @@
     svg.appendChild(hoverLine);
     const overlay = mk('rect', {
       x: padL, y: padT, width: plotW, height: plotH,
-      fill: 'transparent', style: 'cursor:crosshair',
+      fill: 'transparent', style: 'cursor:crosshair; touch-action:none',
     });
     svg.appendChild(overlay);
+    const selection = mk('rect', {
+      y: padT, height: plotH, fill: 'var(--accent)', 'fill-opacity': 0.16,
+      'pointer-events': 'none',
+    });
+    selection.style.display = 'none';
+    svg.insertBefore(selection, overlay);
     const nearest = evt => {
       const rect = svg.getBoundingClientRect();
       const px = evt.clientX - rect.left;
-      return Math.round(Math.min(1, Math.max(0, (px - padL) / plotW)) * (N - 1));
+      const ratio = Math.min(1, Math.max(0, (px - padL) / plotW));
+      return start + Math.round(ratio * (span - 1));
     };
-    overlay.addEventListener('mousemove', evt => {
-      const i = nearest(evt), x = xAt(i);
+    const showTooltip = (evt, i) => {
+      const x = xAt(i);
       hoverLine.style.display = '';
       hoverLine.setAttribute('x1', x);
       hoverLine.setAttribute('x2', x);
@@ -1192,12 +1258,76 @@
       const value = layer.values[i], pct = totals[i] ? value / totals[i] * 100 : 0;
       tip.appendChild(el('div', null, `${distLabel(layer.label)}: ${fmt(value)} (${pct.toFixed(1)}%)`));
       tip.appendChild(el('div', 'muted', `${t('dist.total')}: ${fmt(totals[i])}`));
+    };
+    const updateSelection = (a, b) => {
+      const x1 = xAt(Math.min(a, b)), x2 = xAt(Math.max(a, b));
+      selection.style.display = '';
+      selection.setAttribute('x', x1);
+      selection.setAttribute('width', Math.max(2, x2 - x1));
+    };
+    let drag = null;
+    overlay.addEventListener('pointerdown', evt => {
+      if (evt.button !== 0) return;
+      evt.preventDefault();
+      const i = nearest(evt);
+      drag = { start: i, current: i };
+      overlay.setPointerCapture(evt.pointerId);
+      tip.hidden = true;
+      hoverLine.style.display = 'none';
+      updateSelection(drag.start, drag.current);
     });
-    overlay.addEventListener('mouseleave', () => { hoverLine.style.display = 'none'; tip.hidden = true; });
-    overlay.addEventListener('click', evt => gotoIndex(nearest(evt)));
+    overlay.addEventListener('pointermove', evt => {
+      const i = nearest(evt);
+      if (drag) {
+        drag.current = i;
+        updateSelection(drag.start, drag.current);
+      } else {
+        showTooltip(evt, i);
+      }
+    });
+    overlay.addEventListener('pointerup', evt => {
+      if (!drag) return;
+      const a = drag.start, b = nearest(evt);
+      drag = null;
+      selection.style.display = 'none';
+      try { overlay.releasePointerCapture(evt.pointerId); } catch (_) {}
+      if (Math.abs(a - b) >= 2) {
+        state.viewStart = Math.min(a, b);
+        state.viewEnd = Math.max(a, b);
+        renderDistribution();
+      } else {
+        gotoIndex(b);
+      }
+    });
+    overlay.addEventListener('pointercancel', () => { drag = null; selection.style.display = 'none'; });
+    overlay.addEventListener('pointerleave', () => {
+      if (!drag) { hoverLine.style.display = 'none'; tip.hidden = true; }
+    });
+    overlay.addEventListener('dblclick', evt => { evt.preventDefault(); resetDistZoom(); });
+  }
+
+  function resetDistZoom() {
+    state.viewStart = 0;
+    state.viewEnd = state.dates.length - 1;
+    renderDistribution();
+  }
+
+  function renderDistZoomControls() {
+    const last = state.dates.length - 1;
+    const start = $('#dist-zoom-start'), end = $('#dist-zoom-end');
+    start.max = String(Math.max(0, last - 1));
+    end.max = String(last);
+    end.min = String(Math.min(1, last));
+    start.value = String(state.viewStart);
+    end.value = String(state.viewEnd);
+    $('#dist-zoom-label').textContent = t('dist.range', {
+      from: state.dates[state.viewStart], to: state.dates[state.viewEnd],
+      days: state.viewEnd - state.viewStart + 1,
+    });
   }
 
   function renderDistribution() {
+    renderDistZoomControls();
     const proto = state.proto, date = state.dates[state.index];
     const days = state.distributions[proto], series = state.distSeries[proto];
     const entry = days && days.get(date);
@@ -1205,9 +1335,9 @@
       date, as: fmtInt(entry.as_count), org: fmtInt(entry.org_count),
     }) : (state.distErrors[proto] ? t('dist.failed', { msg: state.distErrors[proto] }) : date);
     const charts = [
-      ['#stack-as-prefix', '#stack-tip-as-prefix', '#stack-legend-as-prefix', 'as_prefix', 'prefix', false],
+      ['#stack-as-prefix', '#stack-tip-as-prefix', '#stack-legend-as-prefix', 'as_prefix', 'prefix', true],
       ['#stack-as-space', '#stack-tip-as-space', '#stack-legend-as-space', 'as_space', 'space', true],
-      ['#stack-org-prefix', '#stack-tip-org-prefix', '#stack-legend-org-prefix', 'org_prefix', 'prefix', false],
+      ['#stack-org-prefix', '#stack-tip-org-prefix', '#stack-legend-org-prefix', 'org_prefix', 'prefix', true],
       ['#stack-org-space', '#stack-tip-org-space', '#stack-legend-org-space', 'org_space', 'space', true],
     ];
     for (const [svg, tip, legend, key, metric, showX] of charts) {
@@ -1319,6 +1449,19 @@
       state.scope = e.target.value;
       renderCharts();
     };
+    $('#dist-zoom-reset').onclick = resetDistZoom;
+    // 单击会重绘 SVG，dblclick 绑定在稳定的父容器上才能可靠恢复全区间。
+    document.querySelectorAll('.stack-box').forEach(box => {
+      box.addEventListener('dblclick', evt => { evt.preventDefault(); resetDistZoom(); });
+    });
+    $('#dist-zoom-start').addEventListener('input', e => {
+      state.viewStart = Math.min(Number(e.target.value), state.viewEnd - 1);
+      renderDistribution();
+    });
+    $('#dist-zoom-end').addEventListener('input', e => {
+      state.viewEnd = Math.max(Number(e.target.value), state.viewStart + 1);
+      renderDistribution();
+    });
     let filterTimer = null;
     $('#prefix-filter').addEventListener('input', e => {
       clearTimeout(filterTimer);

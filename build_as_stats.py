@@ -9,8 +9,9 @@
   cumulative_as = 截至当日累计出现过的 AS 数；unmatched = 匹配不到 AS 的前缀数；
 - 每次都全量重算（补扫历史日期时累计值才正确），约 1-3 分钟。
 - 另外按协议输出 distribution_<协议>.json：AS/组织 × 前缀数/地址空间四种
-  时间序列；按整个观测期总量选取固定 Top 20 层，每日其余项合并为 Other，
-  供页面绘制堆叠面积图，按需加载。
+  时间序列；按整个观测期总量选取固定 Top 20 个真实 AS/组织，Unmatched
+  独立占位，每日其余项合并为 Other。series.color_keys 让 AS 使用所属组织颜色。
+  供页面绘制可缩放、可高亮的堆叠面积图，按需加载。
 - 输出 cloudflare_frp_latest.csv/.txt：最新日期所有 Cloudflare ASN 的 FRP 并集。
 """
 
@@ -108,8 +109,16 @@ def make_distribution(asns, spaces, unmatched, unmatched_space, total, orgs):
     }
 
 
-def top_keys(values):
-    return [k for k, _ in sorted(values.items(), key=lambda kv: (-kv[1], str(kv[0])))[:DIST_N]]
+def top_keys(values, key):
+    # Unmatched 是独立解释层，不占用“Top 20 个真实 AS/组织”的名额。
+    special = 0 if key.startswith('as_') else '__UNMATCHED__'
+    items = [(k, v) for k, v in values.items() if k != special]
+    return [k for k, _ in sorted(items, key=lambda kv: (-kv[1], str(kv[0])))[:DIST_N]]
+
+
+def unmatched_key(key, values):
+    special = 0 if key.startswith('as_') else '__UNMATCHED__'
+    return special if special in values else None
 
 
 def series_label(key, value):
@@ -118,9 +127,13 @@ def series_label(key, value):
     return value
 
 
-def stack_values(values, keys, stringify=False):
-    """值顺序与该 series 的 labels 对齐；末尾 Other 保证堆叠总高等于当日全量。"""
+def stack_values(values, keys, key, include_unmatched, stringify=False):
+    """Top20 → Unmatched → Other；值顺序与 labels/color_keys 完全对齐。"""
     selected = [values.get(k, 0) for k in keys]
+    special = 0 if key.startswith('as_') else '__UNMATCHED__'
+    # 是否保留这一层由全时间轴决定；当日为 0 也必须占位，否则数组会错位。
+    if include_unmatched:
+        selected.append(values.get(special, 0))
     selected.append(sum(values.values()) - sum(selected))
     return [str(v) if stringify else v for v in selected]
 
@@ -227,11 +240,17 @@ def main():
                 'top': [[asn, cnt] for asn, cnt in asns.most_common(TOP_N)],
             })
         result[proto] = rows
-        selected = {key: top_keys(totals[key]) for key in SERIES_KEYS}
-        series = {
-            key: {'labels': [series_label(key, k) for k in selected[key]] + ['__OTHER__']}
-            for key in SERIES_KEYS
-        }
+        selected = {key: top_keys(totals[key], key) for key in SERIES_KEYS}
+        series = {}
+        for key in SERIES_KEYS:
+            special = unmatched_key(key, totals[key])
+            keys = list(selected[key]) + ([] if special is None else [special])
+            series[key] = {
+                'labels': [series_label(key, k) for k in keys] + ['__OTHER__'],
+                # AS 与组织图使用同一 color_key：同一组织在两张图中颜色一致。
+                'color_keys': [org_label(k, orgs) if key.startswith('as_') else k
+                               for k in keys] + ['__OTHER__'],
+            }
         distribution = {}
         for iso, raw in raw_days.items():
             distribution[iso] = {
@@ -240,7 +259,9 @@ def main():
             }
             for key in SERIES_KEYS:
                 distribution[iso][key] = stack_values(
-                    raw[key], selected[key], stringify=key.endswith('_space'))
+                    raw[key], selected[key], key,
+                    unmatched_key(key, totals[key]) is not None,
+                    stringify=key.endswith('_space'))
         dist_out = os.path.join(SR, 'analysis', 'distribution_%s.json' % proto)
         with open(dist_out, 'w') as f:
             json.dump({'_meta': result['_meta'], 'top_scope': 'whole_timeline',
