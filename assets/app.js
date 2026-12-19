@@ -1,20 +1,49 @@
 /* FRP-watcher 站点前端：纯原生 JS，无外部依赖。
- * 数据源：server_routing/analysis/analysis_data.json（每日聚合）
- *        server_routing/{ICMPv6,TCP80,TCP443,UDP53}/..._<YYYYMMDD>.txt（当日前缀明细，按需加载）
+ * 数据源：server_routing/analysis/{protocols,daily_totals,as_stats,analysis_data}.json
+ *        server_routing/<协议>/<结果前缀>results_<YYYYMMDD>.txt（当日前缀明细，按需加载）
  */
 (() => {
   'use strict';
 
-  const PROTOCOLS = [
-    { key: 'ICMPv6', label: 'ICMPv6', color: '#4e79a7',
-      path: d => `server_routing/ICMPv6/ICMPv6results_${d}.txt` },
-    { key: 'TCP80', label: 'TCP/80', color: '#59a14f',
-      path: d => `server_routing/TCP80/80results_${d}.txt` },
-    { key: 'TCP443', label: 'TCP/443', color: '#e15759',
-      path: d => `server_routing/TCP443/443results_${d}.txt` },
-    { key: 'UDP53', label: 'UDP/53', color: '#d9a41c',
-      path: d => `server_routing/UDP53/53results_${d}.txt` },
-  ];
+  const PRIMARY_KEYS = ['ICMPv6', 'TCP80', 'TCP443', 'UDP53'];
+  const CORE_COLORS = {
+    ICMPv6: '#4e79a7', TCP80: '#59a14f', TCP443: '#e15759', UDP53: '#d9a41c',
+  };
+  let PROTOCOLS = [];
+
+  function protocolColor(key) {
+    if (CORE_COLORS[key]) return CORE_COLORS[key];
+    let hash = 2166136261;
+    for (let i = 0; i < key.length; i++) {
+      hash = Math.imul(hash ^ key.charCodeAt(i), 16777619) >>> 0;
+    }
+    return `hsl(${hash % 360}, 46%, 45%)`;
+  }
+
+  function buildProtocols(rows) {
+    return rows.map(r => ({
+      key: r.key, prefix: r.prefix, label: r.label || r.key,
+      group: r.group || 'other', color: protocolColor(r.key),
+      path: d => `server_routing/${r.key}/${r.prefix}results_${d}.txt`,
+    }));
+  }
+
+  async function loadProtocols() {
+    const fallback = [
+      { key: 'ICMPv6', prefix: 'ICMPv6', label: 'ICMPv6', group: 'core' },
+      { key: 'TCP80', prefix: '80', label: 'TCP/80', group: 'core' },
+      { key: 'TCP443', prefix: '443', label: 'TCP/443', group: 'core' },
+      { key: 'UDP53', prefix: '53', label: 'UDP/53', group: 'core' },
+    ];
+    try {
+      const res = await fetch('server_routing/analysis/protocols.json', { cache: 'no-cache' });
+      if (!res.ok) throw new Error(String(res.status));
+      const rows = await res.json();
+      PROTOCOLS = buildProtocols(Array.isArray(rows) && rows.length ? rows : fallback);
+    } catch (_) {
+      PROTOCOLS = buildProtocols(fallback);
+    }
+  }
 
   const PAGE_SIZE = 100;
 
@@ -52,7 +81,7 @@
       'brand.sub': 'IPv6 全响应前缀长期观测',
       'nav.docs': '说明',
       'nav.theme': '主题',
-      'intro.text': '拖动下方时间轴查看任意一天的四协议探测结果；上方两张图分别展示每日 FRP 数量与地址空间，可在“每日全量 / 每日新增 / 累计”之间切换口径。',
+      'intro.text': '拖动下方时间轴查看任意一天、任意协议与端口的探测结果；上方图表展示每日 FRP 数量、地址空间与涉及 AS 数，可在“每日全量 / 每日新增 / 累计”之间切换口径。',
       'metric.count': '每日新增前缀数',
       'metric.both': '每日 FRP 数量与地址空间',
       'chart.title': '每日 FRP 数量与地址空间',
@@ -142,16 +171,19 @@
       'cite.title': '引用',
       'cite.intro': '如果您在研究中用到这些论文，请引用。',
       'cite.bibtex': 'BibTeX',
-      'foot.source': '数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 / TCP80 / TCP443 / UDP53），由 analysis_data.json、daily_totals.json 与逐日前缀文件驱动。',
+      'foot.source': '数据来源：每日 BGP IPv6 路由前缀扫描（ICMPv6 与 Nmap Top20 TCP / Top20 UDP 常见端口，共 41 项），由 analysis_data.json、daily_totals.json、protocols.json 与逐日前缀文件驱动。',
       'foot.cadence': '每日北京时间 13:17 扫描，次日 10:26 自动发布。本页为纯静态页面，无第三方依赖。',
       'data.failed': 'analysis_data.json 加载失败（{status}）',
+      'proto.more': '更多协议 / 端口…',
+      'proto.tcp': 'TCP 端口',
+      'proto.udp': 'UDP 端口',
     },
     en: {
       'page.title': 'FRP-watcher · Long-term IPv6 Fully Responsive Prefix Monitoring',
       'brand.sub': 'Long-term IPv6 FRP monitoring',
       'nav.docs': 'Docs',
       'nav.theme': 'Theme',
-      'intro.text': 'Drag the timeline to inspect any single day across the four protocols. The two panels above show daily FRP count and address space; switch between daily totals, daily additions (dedup) and cumulative (dedup) figures.',
+      'intro.text': 'Drag the timeline to inspect any day, protocol or port. The charts above show daily FRP count, address space and ASes involved; switch between daily totals, daily additions (dedup) and cumulative (dedup) figures.',
       'metric.count': 'Daily new prefixes',
       'metric.both': 'Daily FRP count and address space',
       'chart.title': 'Daily FRP count and address space',
@@ -241,9 +273,12 @@
       'cite.title': 'Citation',
       'cite.intro': 'If you find these papers useful in your research, please cite them.',
       'cite.bibtex': 'BibTeX',
-      'foot.source': 'Data source: daily BGP IPv6 prefix scans (ICMPv6 / TCP80 / TCP443 / UDP53), driven by analysis_data.json, daily_totals.json and the daily prefix files.',
+      'foot.source': 'Data source: daily BGP IPv6 prefix scans (ICMPv6 plus the Nmap Top20 TCP and Top20 UDP ports, 41 protocol-port entries), driven by analysis_data.json, daily_totals.json, protocols.json and the daily prefix files.',
       'foot.cadence': 'Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.',
       'data.failed': 'Failed to load analysis_data.json ({status})',
+      'proto.more': 'More protocols / ports…',
+      'proto.tcp': 'TCP ports',
+      'proto.udp': 'UDP ports',
     },
   };
 
@@ -323,8 +358,26 @@
         const totals = await tres.json();
         for (const p of PROTOCOLS) {
           const tm = new Map();
-          for (const e of (totals[p.key] || [])) tm.set(e.date, e);
+          for (const e of (totals[p.key] || [])) {
+            tm.set(e.date, e);
+            dateSet.add(e.date);
+          }
           state.totals[p.key] = tm;
+          // 原四协议使用 analysis_data.json 的 legacy 新增/累计口径；
+          // 新增协议直接从 daily_totals.json 的去重字段构造同结构 Map。
+          if (!state.maps[p.key] || state.maps[p.key].size === 0) {
+            const dm = new Map();
+            for (const e of (totals[p.key] || [])) {
+              dm.set(e.date, {
+                date: e.date,
+                count: e.new_prefixes != null ? e.new_prefixes : e.prefixes,
+                size: e.new_space != null ? e.new_space : e.space,
+                cumulative_size: e.cumulative_space != null ? e.cumulative_space : e.space,
+                unique_total: e.cumulative_prefixes != null ? e.cumulative_prefixes : e.prefixes,
+              });
+            }
+            state.maps[p.key] = dm;
+          }
         }
         
         // 判定每天的扫描结果是否有效：文件存在但内容几乎为空（掉线/中途中断）也算无效。
@@ -425,11 +478,35 @@
     return gaps;
   }
 
-  /* ---------- 协议 tab ---------- */
+  /* ---------- 协议 tab 与更多端口选择器 ---------- */
+  function setViewForProto(key) {
+    const valid = state.valid[key] || new Set();
+    const idx = [];
+    state.dates.forEach((d, i) => { if (valid.has(d)) idx.push(i); });
+    if (!idx.length) {
+      state.viewStart = 0;
+      state.viewEnd = Math.max(0, state.dates.length - 1);
+      return;
+    }
+    state.viewStart = idx[0];
+    state.viewEnd = idx[idx.length - 1];
+  }
+
+  function switchProto(key) {
+    if (!PROTOCOLS.some(p => p.key === key)) return;
+    state.proto = key;
+    state.spotlights = {};
+    setViewForProto(key);
+    renderAll();
+    syncHash();
+  }
+
   function renderTabs() {
     const box = $('#tabs');
     box.innerHTML = '';
-    for (const p of PROTOCOLS) {
+    const core = PRIMARY_KEYS.map(k => PROTOCOLS.find(p => p.key === k)).filter(Boolean);
+    const extras = PROTOCOLS.filter(p => !PRIMARY_KEYS.includes(p.key));
+    for (const p of core) {
       const b = el('button', 'tab');
       b.setAttribute('role', 'tab');
       b.setAttribute('aria-selected', String(p.key === state.proto));
@@ -437,13 +514,31 @@
       sw.style.background = p.color;
       b.appendChild(sw);
       b.appendChild(document.createTextNode(p.label));
-      b.onclick = () => {
-        state.proto = p.key;
-        state.spotlights = {};
-        renderAll();
-        syncHash();
-      };
+      b.onclick = () => switchProto(p.key);
       box.appendChild(b);
+    }
+    if (extras.length) {
+      const sel = el('select', 'proto-more');
+      sel.id = 'proto-more';
+      sel.setAttribute('aria-label', t('proto.more'));
+      const placeholder = el('option', null, t('proto.more'));
+      placeholder.value = '';
+      sel.appendChild(placeholder);
+      for (const [group, labelKey] of [['tcp', 'proto.tcp'], ['udp', 'proto.udp']]) {
+        const items = extras.filter(p => (p.group || 'other') === group);
+        if (!items.length) continue;
+        const og = document.createElement('optgroup');
+        og.label = t(labelKey);
+        for (const p of items) {
+          const opt = el('option', null, p.label);
+          opt.value = p.key;
+          og.appendChild(opt);
+        }
+        sel.appendChild(og);
+      }
+      sel.value = PRIMARY_KEYS.includes(state.proto) ? '' : state.proto;
+      sel.onchange = () => { if (sel.value) switchProto(sel.value); };
+      box.appendChild(sel);
     }
   }
 
@@ -714,7 +809,11 @@
     const gaps = gapsFor();
 
     $('#chart-title').textContent = t('chart.title');
-    $('#chart-sub').textContent = `${proto.label} · ${state.dates[0]} ~ ${state.dates[state.dates.length - 1]}`;
+    const validDates = state.dates.filter(d => (state.valid[state.proto] || new Set()).has(d));
+    const subRange = validDates.length
+      ? (validDates.length === 1 ? validDates[0] : `${validDates[0]} ~ ${validDates[validDates.length - 1]}`)
+      : t('chart.nodata');
+    $('#chart-sub').textContent = `${proto.label} · ${subRange}`;
     $('#swatch-count').style.background = proto.color;
     $('#swatch-space').style.background = SIZE_COLOR;
 
@@ -923,7 +1022,9 @@
 
     $('#prefix-raw').href = `https://github.com/THUNAME/FRP-watcher/blob/main/${url}`;
 
-    if (!state.maps[state.proto]?.get(date) || (state.valid[state.proto] && !state.valid[state.proto].has(date))) {
+    const totalMap = state.totals[state.proto];
+    const hasDay = totalMap ? totalMap.has(date) : Boolean(state.maps[state.proto]?.get(date));
+    if (!hasDay || (state.valid[state.proto] && !state.valid[state.proto].has(date))) {
       state.prefixRows = [];
       state.prefixPage = 0;
       renderPrefixes(t('prefix.empty_no_proto'));
@@ -1120,8 +1221,9 @@
         if (seg.length === 1) {
           const i = seg[0];
           if (layer.upper[i] > layer.lower[i]) {
+            const barW = Math.max(3, Math.min(18, plotW * 0.04));
             svg.appendChild(mk('rect', {
-              x: xAt(i) - 0.75, y: yAt(layer.upper[i]), width: 1.5,
+              x: xAt(i) - barW / 2, y: yAt(layer.upper[i]), width: barW,
               height: Math.max(0.5, yAt(layer.lower[i]) - yAt(layer.upper[i])),
               fill: layer.color, 'fill-opacity': layer.dimmed ? 0.07 : (layer.active ? 0.96 : 0.84),
             }));
@@ -1180,15 +1282,16 @@
       stroke: 'currentColor', 'stroke-opacity': 0.42,
     }));
     if (showXAxis) {
-      for (let k = 0; k < 5; k++) {
-        const i = start + Math.round(k * (span - 1) / 4);
+      const tickCount = span <= 1 ? 1 : 5;
+      for (let k = 0; k < tickCount; k++) {
+        const i = tickCount === 1 ? start : start + Math.round(k * (span - 1) / 4);
         svg.appendChild(mk('line', {
           x1: xAt(i), x2: xAt(i), y1: padT + plotH, y2: padT + plotH + 4,
           stroke: 'currentColor', 'stroke-opacity': 0.42,
         }));
         const text = mk('text', {
           x: xAt(i), y: H - 7,
-          'text-anchor': k === 0 ? 'start' : (k === 4 ? 'end' : 'middle'),
+          'text-anchor': tickCount === 1 ? 'middle' : (k === 0 ? 'start' : (k === 4 ? 'end' : 'middle')),
           'font-size': 10.5, fill: 'currentColor', 'fill-opacity': 0.62,
         });
         text.textContent = state.dates[i].slice(5);
@@ -1323,9 +1426,10 @@
   function renderDistZoomControls() {
     const last = state.dates.length - 1;
     const start = $('#dist-zoom-start'), end = $('#dist-zoom-end');
-    start.max = String(Math.max(0, last - 1));
+    const single = state.viewStart === state.viewEnd;
+    start.max = String(single ? last : Math.max(0, last - 1));
     end.max = String(last);
-    end.min = String(Math.min(1, last));
+    end.min = String(single ? 0 : Math.min(1, last));
     start.value = String(state.viewStart);
     end.value = String(state.viewEnd);
     $('#dist-start-date').textContent = state.dates[state.viewStart];
@@ -1346,7 +1450,8 @@
     const entry = days && days.get(date);
     $('#dist-meta').textContent = entry ? t('dist.meta', {
       date, as: fmtInt(entry.as_count), org: fmtInt(entry.org_count),
-    }) : (state.distErrors[proto] ? t('dist.failed', { msg: state.distErrors[proto] }) : date);
+    }) : (state.distErrors[proto] ? t('dist.failed', { msg: state.distErrors[proto] })
+      : (days && days.size === 0 ? t('dist.empty') : date));
     const charts = [
       ['#stack-as-prefix', '#stack-tip-as-prefix', '#stack-legend-as-prefix', 'as_prefix', 'prefix', true],
       ['#stack-as-space', '#stack-tip-as-space', '#stack-legend-as-space', 'as_space', 'space', true],
@@ -1358,7 +1463,7 @@
       $(legend).innerHTML = '';
       $(legend).dataset.key = '';
       $(tip).hidden = true;
-      if (days && series && series[key]) {
+      if (days && days.size && series && series[key]) {
         drawStacked(svg, tip, legend, days, series[key], key, metric, showX);
       }
     }
@@ -1469,11 +1574,11 @@
       box.addEventListener('dblclick', evt => { evt.preventDefault(); resetDistZoom(); });
     });
     $('#dist-zoom-start').addEventListener('input', e => {
-      state.viewStart = Math.min(Number(e.target.value), state.viewEnd - 1);
+      state.viewStart = Math.min(Number(e.target.value), state.viewEnd);
       renderDistribution();
     });
     $('#dist-zoom-end').addEventListener('input', e => {
-      state.viewEnd = Math.max(Number(e.target.value), state.viewStart + 1);
+      state.viewEnd = Math.max(Number(e.target.value), state.viewStart);
       renderDistribution();
     });
     let filterTimer = null;
@@ -1505,12 +1610,14 @@
     applyI18n();
     bind();
     try {
+      await loadProtocols();
       await loadData();
     } catch (err) {
       $('#chart-sub').textContent = err.message;
       return;
     }
     readHash();
+    if (!PRIMARY_KEYS.includes(state.proto)) setViewForProto(state.proto);
     renderAll();
   }
 

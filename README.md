@@ -8,11 +8,11 @@ An open-source tool for long-term monitoring of IPv6 Full Response Prefixes (FRP
 
 ### Interactive Explorer
 
-Browse any single day of the four-protocol results with a draggable timeline, switchable metrics, and on-demand prefix lookup:
+Browse any single day across ICMPv6 and the Nmap Top20 TCP / Top20 UDP ports (41 protocol-port entries) with a draggable timeline, switchable metrics, and on-demand prefix lookup:
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-The page reads the same data as this repository (`analysis_data.json`, `daily_totals.json`, `as_stats.json`, per-protocol `distribution_*.json` plus the daily prefix files) and updates automatically with each daily upload. Below the daily prefix table, four stacked-area time series show AS and organization distributions by prefix count and address space. Stable layers are selected by whole-timeline volume; each chart keeps the top 10 real ASes/organizations, shows BGP-unmatched prefixes separately, and aggregates the remainder into Other, so the stack height equals the daily total. AS layers use their organization's colour consistently across all four charts. Dual range sliders and drag-to-zoom select the visible time window, while clickable legends spotlight individual layers. The latest Cloudflare FRP union across all four protocols is available as [CSV](server_routing/analysis/cloudflare_frp_latest.csv) and [plain text](server_routing/analysis/cloudflare_frp_latest.txt), including all ASNs mapped to Cloudflare organizations rather than only AS13335.
+The page reads the same data as this repository (`analysis_data.json`, `daily_totals.json`, `protocols.json`, `as_stats.json`, per-protocol `distribution_*.json` plus the daily prefix files) and updates automatically with each daily upload. The four original protocols stay as quick tabs while the remaining ports are available from a grouped TCP/UDP selector. Below the daily prefix table, four stacked-area time series show AS and organization distributions by prefix count and address space. Stable layers are selected by whole-timeline volume; each chart keeps the top 10 real ASes/organizations, shows BGP-unmatched prefixes separately, and aggregates the remainder into Other, so the stack height equals the daily total. AS layers use their organization's colour consistently across all four charts. Dual range sliders and drag-to-zoom select the visible time window, while clickable legends spotlight individual layers. The latest Cloudflare FRP union across all four protocols is available as [CSV](server_routing/analysis/cloudflare_frp_latest.csv) and [plain text](server_routing/analysis/cloudflare_frp_latest.txt), including all ASNs mapped to Cloudflare organizations rather than only AS13335.
 
 It shows two independent charts — daily FRP count and daily address space — plus a third chart of the daily and cumulative number of ASes the FRPs belong to, with a scope selector for daily totals, daily additions (dedup) and cumulative (dedup) figures. GitHub README files cannot execute scripts, so the timeline is served as a static GitHub Pages site. The page defaults to English; a toggle in the top bar switches to Chinese. Missing days caused by link/authentication outages are shaded on the charts and bridged with dashed lines interpolated from the adjacent measurements; the exact gap ranges are listed below each chart.
 
@@ -82,7 +82,7 @@ We provide comprehensive analysis of BGP-announced IPv6 Fully Responsive Prefixe
 
 ### Key Features
 - **Deduplicated Analysis**: All cumulative metrics are calculated after removing duplicate prefixes
-- **Multi-Protocol Support**: Analysis across ICMPv6, TCP/80, TCP/443, and UDP/53 protocols
+- **Multi-Protocol Support**: Analysis across ICMPv6 and the Nmap Top20 TCP and Top20 UDP ports (41 protocol-port entries total)
 - **Daily Updates**: Data is updated daily with new measurements
 - **Visual Insights**: Clear, professional charts for easy interpretation
 

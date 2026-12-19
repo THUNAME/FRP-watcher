@@ -1,26 +1,88 @@
 #!/usr/bin/env python3
-"""统计每个协议每天的“全量”FRP 数量与地址空间，写入
-server_routing/analysis/daily_totals.json。
+"""统计每个协议每天的 FRP 全量、去重新增与累计值，写入：
+- server_routing/analysis/daily_totals.json
+- server_routing/analysis/protocols.json（页面协议清单）
 
-与 analyze_prefixes.py 的口径区别（务必分清）：
-- analyze_prefixes.py 的 count/size 是“当日新增（相对历史累计去重集合）”，
-  大多数日子只有个位数到几十个；
-- 本脚本的 prefixes/space 是“当日结果文件全量”（当天扫到的所有前缀），
-  正常在数千个前缀、约 10^32 量级地址空间。
-
-增量更新：daily_totals.json 中已有的日期直接跳过，可反复执行。
+口径说明：
+- prefixes/space 是“当日结果文件全量”；
+- new_prefixes/new_space 是相对历史已出现前缀集合的当日新增（去重）；
+- cumulative_prefixes/cumulative_space 是截至当日的去重累计值；
+- 每次全量重算，保证补扫历史日期后累计值正确，并自动覆盖全部已配置协议。
 """
 
 import json
 import os
 import re
-import sys
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 SR = os.path.join(BASE, 'server_routing')
 OUT = os.path.join(SR, 'analysis', 'daily_totals.json')
-PROTO_DIRS = ('ICMPv6', 'TCP80', 'TCP443', 'UDP53')
+MANIFEST_OUT = os.path.join(SR, 'analysis', 'protocols.json')
+SCAN_CONFIG = os.environ.get(
+    'FRP_SCAN_CONFIG', '/data/wct/Routingprefix_Longterm/scan_ports.conf')
 DATE_RE = re.compile(r'(\d{8})\.txt$')
+CORE = ('ICMPv6', 'TCP80', 'TCP443', 'UDP53')
+
+
+def protocol_specs():
+    """返回 [(目录名, 结果文件前缀), ...]；优先按扫描清单顺序。"""
+    specs = []
+    seen = set()
+    if os.path.exists(SCAN_CONFIG):
+        with open(SCAN_CONFIG, encoding='utf-8') as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith('#'):
+                    continue
+                parts = line.split('|')
+                if len(parts) < 4:
+                    continue
+                name, prefix = parts[0].strip(), parts[3].strip()
+                if name and prefix and name not in seen and os.path.isdir(os.path.join(SR, name)):
+                    specs.append((name, prefix))
+                    seen.add(name)
+    if not specs:
+        for name in sorted(os.listdir(SR)):
+            d = os.path.join(SR, name)
+            if not os.path.isdir(d) or name in ('raw', 'analysis'):
+                continue
+            prefix = name
+            for fn in sorted(os.listdir(d)):
+                if fn.endswith('.txt') and 'results_' in fn:
+                    prefix = fn.split('results_', 1)[0]
+                    break
+            specs.append((name, prefix))
+    return specs
+
+
+def protocol_label(name):
+    if name.startswith('TCP') and name[3:].isdigit():
+        return 'TCP/' + name[3:]
+    if name.startswith('UDP') and name[3:].isdigit():
+        return 'UDP/' + name[3:]
+    return name
+
+
+def protocol_manifest(specs):
+    result = []
+    for name, prefix in specs:
+        if name == 'ICMPv6':
+            group = 'core'
+        elif name in CORE:
+            group = 'core'
+        elif name.startswith('TCP'):
+            group = 'tcp'
+        elif name.startswith('UDP'):
+            group = 'udp'
+        else:
+            group = 'other'
+        result.append({
+            'key': name,
+            'prefix': prefix,
+            'label': protocol_label(name),
+            'group': group,
+        })
+    return result
 
 
 def prefix_space(prefix):
@@ -31,53 +93,71 @@ def prefix_space(prefix):
         return 0
 
 
-def scan_file(path):
+def scan_file(path, seen):
+    """返回当日全量与前缀去重后的新增计数及累计去重计数。"""
     count = 0
     space = 0
+    new_count = 0
+    new_space = 0
     with open(path, 'r', errors='ignore') as f:
         for line in f:
-            line = line.strip()
-            if not line:
+            prefix = line.strip()
+            if not prefix:
                 continue
             count += 1
-            space += prefix_space(line)
-    return count, space
+            size = prefix_space(prefix)
+            space += size
+            if prefix not in seen:
+                seen.add(prefix)
+                new_count += 1
+                new_space += size
+    return count, space, new_count, new_space, len(seen)
 
 
 def main():
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    specs = protocol_specs()
     data = {}
-    if os.path.exists(OUT):
-        with open(OUT) as f:
-            data = json.load(f)
 
-    added = 0
-    for proto in PROTO_DIRS:
+    for proto, _prefix in specs:
         d = os.path.join(SR, proto)
-        if not os.path.isdir(d):
-            continue
-        rows = data.setdefault(proto, [])
-        have = {r['date'] for r in rows}
-        for name in sorted(os.listdir(d)):
+        files = []
+        for name in os.listdir(d):
             m = DATE_RE.search(name)
             if not m:
                 continue
             ds = m.group(1)
-            iso = '%s-%s-%s' % (ds[:4], ds[4:6], ds[6:])
-            if iso in have:
-                continue
-            count, space = scan_file(os.path.join(d, name))
-            rows.append({'date': iso, 'prefixes': count, 'space': space})
-            added += 1
-        rows.sort(key=lambda r: r['date'])
+            files.append(('%s-%s-%s' % (ds[:4], ds[4:6], ds[6:]), name))
+        files.sort()
+
+        rows = []
+        seen = set()
+        cumulative_space = 0
+        for iso, name in files:
+            count, space, new_count, new_space, cum_count = scan_file(
+                os.path.join(d, name), seen)
+            cumulative_space += new_space
+            rows.append({
+                'date': iso,
+                'prefixes': count,
+                'space': space,
+                'new_prefixes': new_count,
+                'new_space': new_space,
+                'cumulative_prefixes': cum_count,
+                'cumulative_space': cumulative_space,
+            })
+        data[proto] = rows
 
     with open(OUT, 'w') as f:
         json.dump(data, f, separators=(',', ':'))
+    with open(MANIFEST_OUT, 'w') as f:
+        json.dump(protocol_manifest(specs), f, separators=(',', ':'))
 
-    summary = ', '.join('%s %d 天' % (k, len(v)) for k, v in data.items())
-    print('daily_totals.json: 新增 %d 条，总计 %s' % (added, summary))
+    total_rows = sum(len(v) for v in data.values())
+    print('daily_totals.json: %d 个协议，%d 条日记录；protocols.json 已更新'
+          % (len(data), total_rows))
     return 0
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    raise SystemExit(main())

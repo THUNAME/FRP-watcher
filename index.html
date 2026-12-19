@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>FRP-watcher · Long-term IPv6 Fully Responsive Prefix Monitoring</title>
 <meta name="description" content="Interactive timeline explorer for long-term IPv6 Fully Responsive Prefix measurements">
-<link rel="stylesheet" href="assets/style.css?v=20261213b">
+<link rel="stylesheet" href="assets/style.css?v=20261219a">
 </head>
 <body>
 
@@ -28,7 +28,7 @@
 <main class="wrap">
 
   <section class="intro">
-    <p data-i18n="intro.text">Drag the timeline to inspect any single day across the four protocols. The two panels above show daily FRP count and address space; switch between daily totals, daily additions (dedup) and cumulative (dedup) figures.</p>
+    <p data-i18n="intro.text">Drag the timeline to inspect any day, protocol or port. The charts above show daily FRP count, address space and ASes involved; switch between daily totals, daily additions (dedup) and cumulative (dedup) figures.</p>
     <div class="tabs" id="tabs" role="tablist"></div>
   </section>
 
@@ -248,10 +248,10 @@
 </main>
 
 <footer class="wrap foot">
-  <p data-i18n="foot.source">Data source: daily BGP IPv6 prefix scans (ICMPv6 / TCP80 / TCP443 / UDP53), driven by analysis_data.json, daily_totals.json and the daily prefix files.</p>
+  <p data-i18n="foot.source">Data source: daily BGP IPv6 prefix scans (ICMPv6 plus the Nmap Top20 TCP and Top20 UDP ports, 41 protocol-port entries), driven by analysis_data.json, daily_totals.json, protocols.json and the daily prefix files.</p>
   <p class="muted" data-i18n="foot.cadence">Scanned daily at 13:17 UTC+8 and published the next day at 10:26 UTC+8. Pure static page, no third-party dependencies.</p>
 </footer>
 
-<script src="assets/app.js?v=20261213c"></script>
+<script src="assets/app.js?v=20261219a"></script>
 </body>
 </html>

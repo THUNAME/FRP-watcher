@@ -29,7 +29,33 @@ SR = os.path.join(BASE, 'server_routing')
 OUT = os.path.join(SR, 'analysis', 'as_stats.json')
 BGP_DAT = '/data/wct/Routingprefix_Longterm/BGPprefix/latestv6.dat'
 ORG_CSV = '/data/wct/IP_locate/as2org.csv'
-PROTO_DIRS = ('ICMPv6', 'TCP80', 'TCP443', 'UDP53')
+SCAN_CONFIG = os.environ.get(
+    'FRP_SCAN_CONFIG', '/data/wct/Routingprefix_Longterm/scan_ports.conf')
+
+
+def load_protocol_dirs():
+    """按 scan_ports.conf 顺序返回协议目录名；无清单时回退到现有协议目录。"""
+    dirs = []
+    seen = set()
+    if os.path.exists(SCAN_CONFIG):
+        with open(SCAN_CONFIG, encoding='utf-8') as f:
+            for raw in f:
+                line = raw.strip()
+                if not line or line.startswith('#'):
+                    continue
+                parts = line.split('|')
+                name = parts[0].strip() if parts else ''
+                if name and name not in seen and os.path.isdir(os.path.join(SR, name)):
+                    dirs.append(name)
+                    seen.add(name)
+    if not dirs:
+        for name in sorted(os.listdir(SR)):
+            if name not in ('raw', 'analysis') and os.path.isdir(os.path.join(SR, name)):
+                dirs.append(name)
+    return tuple(dirs)
+
+
+PROTO_DIRS = load_protocol_dirs()
 DATE_RE = re.compile(r'(\d{8})\.txt$')
 TOP_N = 8
 DIST_N = 10
@@ -139,7 +165,7 @@ def stack_values(values, keys, key, include_unmatched, stringify=False):
 
 
 def write_cloudflare_latest(asn_db, cache, orgs, latest_iso):
-    """按前缀取四协议并集，protocols 列保留命中协议。"""
+    """按前缀取全部协议并集，protocols 列保留命中协议。"""
     records = {}
     ds = latest_iso.replace('-', '')
     for proto in PROTO_DIRS:
@@ -169,7 +195,7 @@ def write_cloudflare_latest(asn_db, cache, orgs, latest_iso):
     csv_path = os.path.join(SR, 'analysis', 'cloudflare_frp_latest.csv')
     txt_path = os.path.join(SR, 'analysis', 'cloudflare_frp_latest.txt')
     with open(csv_path, 'w', encoding='utf-8', newline='') as f:
-        writer = csv.writer(f)
+        writer = csv.writer(f, lineterminator='\n')
         writer.writerow(['date', 'prefix', 'prefix_length', 'address_space',
                          'asn', 'org_name', 'protocols'])
         for prefix in ordered:
@@ -182,6 +208,7 @@ def write_cloudflare_latest(asn_db, cache, orgs, latest_iso):
         for prefix in ordered:
             f.write(prefix + '\n')
     per_proto = {p: sum(p in r['protocols'] for r in records.values()) for p in PROTO_DIRS}
+    per_proto = {p: v for p, v in per_proto.items() if v}
     per_as = Counter(r['asn'] for r in records.values())
     total_space = sum(1 << (128 - int(p.rsplit('/', 1)[1])) for p in ordered)
     print('Cloudflare %s: 并集 %d 前缀，协议 %s，ASN %s，空间 %d' % (
@@ -267,10 +294,12 @@ def main():
             json.dump({'_meta': result['_meta'], 'top_scope': 'whole_timeline',
                        'series': series, 'days': distribution}, f,
                       separators=(',', ':'))
-        print('%s: %d 天，最后一天 AS=%d 累计=%d unmatched=%d，分布文件 %.1f KB' % (
-            proto, len(rows), rows[-1]['as_count'], rows[-1]['cumulative_as'],
-            rows[-1]['unmatched'], os.path.getsize(dist_out) / 1024.0)
-            if rows else '%s: 无数据' % proto)
+        if rows:
+            print('%s: %d 天，最后一天 AS=%d 累计=%d unmatched=%d，分布文件 %.1f KB' % (
+                proto, len(rows), rows[-1]['as_count'], rows[-1]['cumulative_as'],
+                rows[-1]['unmatched'], os.path.getsize(dist_out) / 1024.0))
+        else:
+            print('%s: 无数据（已生成空分布文件）' % proto)
 
     latest = max(result[p][-1]['date'] for p in PROTO_DIRS if result.get(p))
     write_cloudflare_latest(asn_db, cache, orgs, latest)

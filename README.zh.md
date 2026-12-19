@@ -8,11 +8,11 @@
 
 ### 在线交互浏览
 
-拖动时间轴即可查看任意一天的四协议结果，支持指标切换与当日前缀检索：
+拖动时间轴即可查看任意一天的探测结果，覆盖 ICMPv6 与 Nmap Top20 TCP / Top20 UDP 常见端口（共 41 项），支持指标切换与当日前缀检索：
 
 **<https://THUNAME.github.io/FRP-watcher/>**
 
-页面数据与仓库同源（`analysis_data.json`、`daily_totals.json`、`as_stats.json`、分协议 `distribution_*.json` 与逐日前缀文件），随每日上传自动更新。前缀列表下方新增四张堆叠面积时间序列图：AS/组织分别按前缀数量和地址空间展示。各图按整个观测期总量选取固定的 Top 10 个真实 AS/组织，BGP 未匹配前缀单独成层，其余真实聚合为 Other，堆叠总高度等于当日全量。AS 层使用其所属组织的颜色，并在四张图中保持一致；可用双滑块或图上框选缩放日期区间，点击图例可高亮对应图层。最新 Cloudflare FRP 四协议并集提供 [CSV](server_routing/analysis/cloudflare_frp_latest.csv) 和[纯前缀 TXT](server_routing/analysis/cloudflare_frp_latest.txt)，覆盖组织映射中的所有 Cloudflare ASN，而不只 AS13335。
+页面数据与仓库同源（`analysis_data.json`、`daily_totals.json`、`protocols.json`、`as_stats.json`、分协议 `distribution_*.json` 与逐日前缀文件），随每日上传自动更新。原有四协议保留为快捷标签，其余端口通过按 TCP / UDP 分组的“更多协议”选择器切换。前缀列表下方新增四张堆叠面积时间序列图：AS/组织分别按前缀数量和地址空间展示。各图按整个观测期总量选取固定的 Top 10 个真实 AS/组织，BGP 未匹配前缀单独成层，其余真实聚合为 Other，堆叠总高度等于当日全量。AS 层使用其所属组织的颜色，并在四张图中保持一致；可用双滑块或图上框选缩放日期区间，点击图例可高亮对应图层。最新 Cloudflare FRP 四协议并集提供 [CSV](server_routing/analysis/cloudflare_frp_latest.csv) 和[纯前缀 TXT](server_routing/analysis/cloudflare_frp_latest.txt)，覆盖组织映射中的所有 Cloudflare ASN，而不只 AS13335。
 
 页面含两张独立图表——每日 FRP 数量与每日地址空间，第三张图展示 FRP 所属 AS 数（每日涉及 AS 数 + 累计 AS 数）并附当日 Top AS，可切换“每日全量 / 每日新增（去重）/ 累计（去重）”三种口径（三种口径的数据与图表全部保留，分别对应每日结果文件全量、相对历史累计集合的新增量、以及累计去重值），页面默认英文，右上角可切换中文。因链路/认证断联造成的无数据日期会在图上以灰色带标出，曲线用虚线按相邻日期插值跨接，具体缺口区间列在每张图下方。GitHub 的 README 不支持脚本交互，因此时间轴以 GitHub Pages 静态站点托管。
 
@@ -82,7 +82,7 @@
 
 ### 核心特性
 - **去重分析**：所有累计指标均在去除重复前缀后计算
-- **多协议支持**：覆盖 ICMPv6、TCP/80、TCP/443、UDP/53 四种协议
+- **多协议支持**：覆盖 ICMPv6 与 Nmap Top20 TCP、Top20 UDP 常见端口（共 41 个协议-端口项）
 - **每日更新**：每天随新的测量结果更新数据
 - **可视化洞察**：提供清晰、专业的图表，便于解读
 
