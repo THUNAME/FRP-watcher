@@ -1,0 +1,13 @@
+{
+  "time": "2026-12-20T09:19:56Z",
+  "module": "ipv6_udp",
+  "samples_per_prefix": 16,
+  "min_hits": 10,
+  "early_stop": true,
+  "early_stop_phase1_samples": 7,
+  "probes_sent": 1927609,
+  "full_probes_equivalent": 4405696,
+  "workers": 16,
+  "batch_size": 5000,
+  "results": {}
+}
